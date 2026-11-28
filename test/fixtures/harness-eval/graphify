@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+// Deterministic substitute for graphify's query over the synthetic vault.
+const { readFileSync } = require("node:fs");
+const [command, question, graphFlag, graph, budgetFlag, budget] = process.argv.slice(2);
+if (command !== "query" || !question || graphFlag !== "--graph" || budgetFlag !== "--budget" || !(Number(budget) > 0)) {
+	process.exit(2);
+}
+const fixture = JSON.parse(readFileSync(graph, "utf8"));
+console.log(fixture.nodes[0].label);

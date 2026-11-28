@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { echo "Usage: transcribe <media> [--engine whisper|qwen] [--out file.srt|file.txt]"; }
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then usage; exit 0; fi
+[[ $# -ge 1 ]] || { usage >&2; exit 2; }
+media=$1
+shift
+[[ -f "$media" ]] || { echo "Media file missing: $media" >&2; exit 1; }
+filename=${media##*/}
+out="out/${filename%.*}"
+engine=whisper
+while (( $# )); do
+	[[ $# -ge 2 && -n "$2" ]] || { usage >&2; exit 2; }
+	case "$1" in
+		--engine) engine=$2 ;;
+		--out) out=$2 ;;
+		*) usage >&2; exit 2 ;;
+	esac
+	shift 2
+done
+case "$out" in *.srt|*.txt) out=${out%.*} ;; esac
+voice="$HOME/Documents/Documents/MyProjects/voice-clone"
+case "$engine" in
+	whisper)
+		model=mlx-community/whisper-large-v3-turbo-asr-fp16
+		export HF_HOME="$voice/.cache/huggingface"
+		language=en ;;
+	qwen)
+		model=mlx-community/Qwen3-ASR-0.6B-bf16
+		export HF_HOME="$HOME/.cache/huggingface"
+		language=English ;;
+	*) usage >&2; exit 2 ;;
+esac
+export HF_HUB_OFFLINE=1
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg -nostdin -v error -i "$media" -vn -ac 1 -ar 16000 -c:a pcm_s16le "$work/input.wav"
+"$voice/.venv/bin/python" -m mlx_audio.stt.generate --model "$model" --language "$language" \
+	--audio "$work/input.wav" --output-path "$work/transcript" --format srt
+[[ -f "$work/transcript.srt" ]] || { echo "The model returned no timed transcript." >&2; exit 1; }
+# Each MLX cue contains an index, a time range, then one or more lines of speech.
+awk '/^$/ { line=0; next } ++line > 2 { print }' "$work/transcript.srt" > "$work/transcript.txt"
+mkdir -p -- "$(dirname -- "$out")"
+mv -- "$work/transcript.srt" "$out.srt"
+mv -- "$work/transcript.txt" "$out.txt"
+printf '%s\n' "$out.srt" "$out.txt"

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { echo "Usage: tts <text|--file f> --out out.wav [--engine clone|say]"; }
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then usage; exit 0; fi
+[[ $# -ge 3 ]] || { usage >&2; exit 2; }
+if [[ $1 == --file ]]; then
+	[[ -f $2 ]] || { echo "Script file missing: $2" >&2; exit 1; }
+	speech=(--text-file "$2")
+	shift 2
+else
+	speech=(--text "$1")
+	shift
+fi
+out=""
+engine=clone
+while (( $# )); do
+	[[ $# -ge 2 && -n "$2" ]] || { usage >&2; exit 2; }
+	case "$1" in
+		--out) out=$2 ;;
+		--engine) engine=$2 ;;
+		*) usage >&2; exit 2 ;;
+	esac
+	shift 2
+done
+[[ $out == *.wav ]] || { usage >&2; exit 2; }
+case "$engine" in
+	clone)
+		voice="$HOME/Documents/Documents/MyProjects/voice-clone"
+		export HF_HOME="$HOME/.cache/huggingface" HF_HUB_OFFLINE=1
+		if [[ -d "$voice/.cache/huggingface/hub/models--mlx-community--Qwen3-TTS-12Hz-1.7B-Base-bf16/snapshots" ]]; then
+			export HF_HOME="$voice/.cache/huggingface"
+		fi
+		exec "$voice/.venv/bin/python" "$voice/clone.py" \
+			--reference "$voice/samples/my-voice-reference-middle.wav" \
+			--reference-text-file "$voice/samples/my-voice-reference-middle.txt" \
+			"${speech[@]}" --output "$out" ;;
+	say)
+		work=$(mktemp -d)
+		trap 'rm -rf -- "$work"' EXIT
+		if [[ ${speech[0]} == --text-file ]]; then
+			/usr/bin/say -o "$work/voice.aiff" -f "${speech[1]}"
+		else
+			printf '%s\n' "${speech[1]}" | /usr/bin/say -o "$work/voice.aiff" -f -
+		fi
+		mkdir -p -- "$(dirname -- "$out")"
+		/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg -nostdin -v error -y -i "$work/voice.aiff" -c:a pcm_s16le "$out" ;;
+	*) usage >&2; exit 2 ;;
+esac

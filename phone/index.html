@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>LLH · Phone</title>
+<style>
+:root {
+	color-scheme: light;
+	--cream: #f2ebda; --card: #fffbf2; --ink: #0e0e12; --red: #ff4d2e;
+	--yellow: #ffd23f; --blue: #3a86ff; --mint: #06d6a0; --purple: #b388ff;
+	font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	background: var(--cream); color: var(--ink);
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 46rem; height: 100vh; height: 100dvh; display: flex; flex-direction: column }
+header, footer { flex: none; padding: 1rem }
+header { border-bottom: 2px solid; padding-top: max(1rem, env(safe-area-inset-top)) }
+.heading, .actions { display: flex; align-items: center; gap: .6rem }
+h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.35rem; line-height: 1.15 }
+#model { color: #494641; overflow-wrap: anywhere; font-size: .9rem }
+#model, #waiting, #status, #feedback { margin: .35rem 0 0 }
+#status, #feedback, #waiting { font-size: .875rem; font-weight: 600 }
+#chip { margin-left: auto; background: var(--yellow); border: 2px solid; border-radius: 1rem; padding: .13rem .65rem; font-size: .85rem; font-weight: 700; max-width: 55%; overflow-wrap: anywhere }
+#chip[data-phase=tool] { background: var(--blue) }
+#chip[data-phase=thinking] { background: var(--purple) }
+#chip[data-phase=done] { background: var(--mint) }
+#chip[data-phase=error], #chip[data-phase=stopped] { background: var(--red) }
+main { flex: 1; min-height: 0; overflow: auto; padding: 1rem; overscroll-behavior: contain }
+article { margin-bottom: 1.3rem; overflow-wrap: anywhere }
+article strong { display: block; font-size: .8rem; margin-bottom: .25rem }
+article.user { border-left: 3px solid var(--blue); padding-left: .75rem }
+.prose, pre { white-space: pre-wrap }
+pre, .tool { font-family: ui-monospace, SFMono-Regular, Menlo, monospace }
+pre { background: var(--card); border: 1px solid; padding: .6rem; margin: .4rem 0; font-size: .9rem }
+.detail { margin: .4rem 0; color: #504c45; font-size: .8rem; overflow-wrap: anywhere }
+footer { padding-top: .4rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)) }
+form { background: var(--card); border: 2px solid; box-shadow: 4px 4px var(--ink); padding: .65rem }
+textarea { display: block; resize: vertical; width: 100%; max-height: 22dvh; border: 0; padding: .3rem; font: inherit; background: var(--card); color: var(--ink) }
+.actions { flex-wrap: wrap; margin-top: .5rem }
+button { min-height: 44px; border: 2px solid var(--ink); padding: .35rem .9rem; background: var(--cream); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer }
+#send { background: var(--blue) }
+#stop { background: var(--red); margin-left: auto }
+button:disabled { opacity: .55; cursor: default }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px }
+[hidden], :is(#status,#feedback):empty { display: none }
+</style>
+</head>
+<body>
+<header>
+	<div class="heading"><h1 id="project">LLH session</h1><span id="chip" hidden></span></div>
+	<p id="model"></p>
+	<p id="waiting" hidden>Waiting for you at the Mac</p>
+	<p id="status" role="status">Connecting…</p>
+</header>
+<main id="feed" aria-label="Session activity"></main>
+<footer>
+	<form>
+		<textarea id="draft" rows="2" placeholder="Message the session…" aria-label="Message the session"></textarea>
+		<div class="actions">
+			<button id="send" type="submit" disabled>Send</button>
+			<button id="after" type="button" disabled>After</button>
+			<button id="stop" type="button" hidden>Stop</button>
+		</div>
+		<p id="feedback" role="status"></p>
+	</form>
+</footer>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const feed = el("feed"), draft = el("draft");
+const key = "llh-phone-token";
+let token = new URLSearchParams(location.hash.slice(1)).get("t");
+try {
+	if (token) localStorage.setItem(key, token);
+	else token = localStorage.getItem(key);
+} catch { /* The fragment still works when storage is unavailable. */ }
+if (location.hash) history.replaceState(null, "", location.pathname);
+let active = false, online = false, sending = false, stopping = false;
+let backoff = 1000, stream, retry;
+function controls() {
+	el("send").disabled = el("after").disabled = !online || sending || !draft.value.trim();
+	el("stop").hidden = !active;
+	el("stop").disabled = !online || stopping;
+}
+function state(data) {
+	if (data.project) el("project").textContent = data.project;
+	if (data.model) el("model").textContent = data.model;
+	el("chip").hidden = false;
+	el("chip").dataset.phase = data.phase;
+	el("chip").textContent = [data.phase, data.tool].filter(Boolean).join(" · ");
+	el("waiting").hidden = !data.waiting;
+	active = data.active;
+	controls();
+}
+function add(type, data) {
+	let item;
+	if (type === "assistant" || type === "user") {
+		item = document.createElement("article");
+		item.className = type;
+		const who = document.createElement("strong");
+		who.textContent = type === "user" ? "You" : "Assistant";
+		item.append(who);
+		const blocks = type === "assistant" ? data.text.split(/^`{3,}[^\n]*$/m) : [data.text];
+		blocks.forEach((text, i) => {
+			const part = document.createElement(i % 2 ? "pre" : "div");
+			if (i % 2 === 0) part.className = "prose";
+			part.textContent = text;
+			item.append(part);
+		});
+	} else {
+		item = document.createElement("p");
+		item.className = "detail";
+		if (type === "tool") {
+			item.classList.add("tool");
+			item.textContent = [data.name, data.preview].filter(Boolean).join(" · ");
+		} else if (type === "meter") {
+			item.textContent = [data.kb == null ? "" : data.kb + " KB", data.cachePercent == null ? "" : data.cachePercent + "% cached"].filter(Boolean).join(" · ");
+		} else if (type === "settled") {
+			item.textContent = "Finished in " + (data.durationMs / 1000).toFixed(1) + " s · " + data.tools + (data.tools === 1 ? " tool" : " tools");
+		} else return;
+	}
+	const bottom = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 48;
+	feed.append(item);
+	if (feed.children.length > 200) feed.firstElementChild.remove();
+	if (bottom) feed.scrollTop = feed.scrollHeight;
+}
+function snapshot(data) {
+	feed.replaceChildren();
+	for (const event of data.events) add(event.type, event.data);
+	state(data);
+	feed.scrollTop = feed.scrollHeight;
+}
+function authError() {
+	online = false;
+	stream?.close();
+	clearTimeout(retry);
+	el("status").textContent = "Open the link shown by /phone url on the Mac.";
+	controls();
+}
+async function connect() {
+	try {
+		const response = await fetch("/api/state", { headers: { Authorization: "Bearer " + token } });
+		if (response.status === 401) return authError();
+		if (!response.ok) throw Error();
+		snapshot(await response.json());
+		stream = new EventSource("/api/events?t=" + encodeURIComponent(token));
+		stream.addEventListener("snapshot", event => {
+			snapshot(JSON.parse(event.data));
+			backoff = 1000;
+			online = true;
+			el("status").textContent = "";
+			controls();
+		});
+		for (const type of ["state", "assistant", "user", "tool", "meter", "settled"]) {
+			stream.addEventListener(type, event => {
+				const data = JSON.parse(event.data);
+				if (type === "state") state(data);
+				else add(type, data);
+			});
+		}
+		stream.onerror = reconnect;
+	} catch { reconnect(); }
+}
+function reconnect() {
+	stream?.close();
+	online = false;
+	controls();
+	el("status").textContent = "Disconnected · retrying in " + backoff / 1000 + " s";
+	clearTimeout(retry);
+	retry = setTimeout(connect, backoff);
+	backoff = Math.min(backoff * 2, 30000);
+}
+async function post(stop, mode) {
+	const text = draft.value;
+	if (!online || (stop ? stopping || !active : sending || !text.trim())) return;
+	if (stop) stopping = true;
+	else sending = true;
+	el("feedback").textContent = "";
+	controls();
+	try {
+		const response = await fetch(stop ? "/api/stop" : "/api/send", {
+			method: "POST",
+			headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+			body: stop ? undefined : JSON.stringify({ text, mode })
+		});
+		if (response.status === 401) return authError();
+		if (!response.ok) {
+			const errors = { 413: "Message exceeds 16 KB.", 429: "Send limit reached. Try again in a minute." };
+			throw Error(errors[response.status] || "Request failed (" + response.status + ").");
+		}
+		if (!stop && draft.value === text) draft.value = "";
+		el("feedback").textContent = stop ? "Stop requested." : "Message sent.";
+	} catch (err) {
+		el("feedback").textContent = err.message || "Connection lost. Check the stream before retrying.";
+	} finally {
+		if (stop) stopping = false;
+		else sending = false;
+		controls();
+	}
+}
+draft.oninput = controls;
+document.querySelector("form").onsubmit = event => { event.preventDefault(); post(false, "steer"); };
+el("after").onclick = () => post(false, "followUp");
+el("stop").onclick = () => post(true);
+if (token) connect();
+else authError();
+</script>
+</body>
+</html>

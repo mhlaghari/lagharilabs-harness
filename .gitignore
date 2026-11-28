@@ -1,0 +1,11 @@
+node_modules/
+.pi/stuntman/
+*.log
+.scratch/
+.claude/
+TODO.md
+# Screenshots that show private vault content stay local.
+docs/screenshots/private/
+# Remotion's skills have no licence file, so they are not redistributed here.
+# Fetch them at the pinned commit: node bin/fetch-remotion-skills.ts
+skills-video/remotion-*/

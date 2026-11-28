@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { echo "Usage: scenes <video> [--threshold 0.3]"; }
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then usage; exit 0; fi
+[[ $# == 1 || ( $# == 3 && $2 == --threshold ) ]] || { usage >&2; exit 2; }
+[[ -f $1 ]] || { echo "Video file missing: $1" >&2; exit 1; }
+threshold=${3-0.3}
+[[ $threshold =~ ^(0([.][0-9]+)?|[.][0-9]+|1([.]0+)?)$ ]] || { echo "Threshold must be between 0 and 1." >&2; exit 2; }
+# showinfo writes one timestamp per selected frame to stderr. Keep decoder errors visible.
+/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg -nostdin -hide_banner -nostats -loglevel repeat+level+info \
+	-i "$1" -an -vf "select='gt(scene,$threshold)',showinfo" -f null - 2>&1 |
+	awk '/\[error\]|\[fatal\]|\[panic\]/ { print > "/dev/stderr" }
+	     /showinfo/ { for (i=1; i<=NF; i++) if ($i ~ /^pts_time:/) { sub(/^pts_time:/, "", $i); print $i } }'

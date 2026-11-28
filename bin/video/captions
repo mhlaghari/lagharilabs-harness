@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { echo "Usage: captions <video> <srt> <out>"; }
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then usage; exit 0; fi
+[[ $# == 3 ]] || { usage >&2; exit 2; }
+[[ -f $1 && -f $2 ]] || { echo "Both the video and SRT must be local files." >&2; exit 1; }
+video=$1
+out=$3
+[[ $video == /* ]] || video="$PWD/$video"
+[[ $out == /* ]] || out="$PWD/$out"
+mkdir -p -- "$(dirname -- "$out")"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+# Keep arbitrary subtitle filenames out of the filter language.
+cp -- "$2" "$work/captions.srt"
+(
+	cd "$work"
+	style="FontName=Geist,FontSize=20,PrimaryColour=&H00DAEBF2,OutlineColour=&H20120E0E,BorderStyle=3,Outline=2,Shadow=0,MarginV=18"
+	/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg -nostdin -v error -n -i "$video" \
+		-map 0:v:0 -map '0:a?' -vf "subtitles=captions.srt:force_style='$style'" -c:a copy "$out"
+)

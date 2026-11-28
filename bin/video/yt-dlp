@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then
+	echo "Usage: yt-dlp [options] URL"
+	exit 0
+fi
+exec "$HOME/Documents/Documents/MyProjects/video-scriber/.venv/bin/yt-dlp" "$@"

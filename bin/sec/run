@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+name=${0##*/}
+dir=$(cd -P -- "$(dirname -- "$0")" && pwd)
+source "$dir/images.env"
+
+case "$name" in
+	semgrep|gitleaks|trivy-fs|osv) usage="$name <source-path>" ;;
+	testssl) usage="testssl <target-id>" ;;
+	trivy-db-update) usage="trivy-db-update" ;;
+	*) echo "Use a named scanner wrapper" >&2; exit 2 ;;
+esac
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then echo "Usage: $usage"; exit 0; fi
+fail() { echo "$*" >&2; exit 2; }
+base=(run --pull=never --rm --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g
+	--tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e HOME=/tmp -e TRIVY_DISABLE_TELEMETRY=true)
+
+if [[ $name == trivy-db-update ]]; then
+	[[ $# == 0 ]] || fail "Usage: $usage"
+	exec docker "${base[@]}" --network bridge -v llh-trivy-db:/cache "$TRIVY_IMAGE" image --cache-dir /cache --download-db-only
+fi
+[[ $# == 1 ]] || fail "Usage: $usage"
+if [[ $name == testssl ]]; then
+	# Validate the entire host list before starting the first container. Pin DNS for the connection.
+	endpoints=$(node --disable-warning=ExperimentalWarning "$dir/targets.ts" "$1")
+	while IFS=$'\t' read -r host ip; do
+		[[ -n "$host" && -n "$ip" ]] || fail "No scoped TLS endpoint"
+		[[ "$host" != *:* ]] || host="[$host]"
+		docker "${base[@]}" --network bridge "$TESTSSL_IMAGE" --warnings batch --color 0 --nodns none --ip "$ip" --server-defaults "$host:443"
+	done <<< "$endpoints"
+	exit 0
+fi
+scan=/src
+if [[ -d "$1" ]]; then
+	src=$(cd -P -- "$1" && pwd)
+elif [[ -f "$1" ]]; then
+	parent=$(cd -P -- "$(dirname -- "$1")" && pwd)
+	src="$parent/${1##*/}"
+	scan="/src/${1##*/}"
+else
+	fail "Expected a source file or directory"
+fi
+[[ "$src" != *:* ]] || fail "Docker bind paths cannot contain a colon"
+base+=(--network none -v "$src:$scan:ro" -w /src)
+case "$name" in
+	semgrep)
+		rules="$dir/../../skills-sec/static-analysis/rules"
+		[[ -d "$rules" ]] || fail "Vendor reviewed local Semgrep YAML files in skills-sec/static-analysis/rules"
+		exec docker "${base[@]}" -v "$rules:/rules:ro" "$SEMGREP_IMAGE" semgrep scan --metrics=off --disable-version-check --config /rules /src ;;
+	gitleaks)
+		exec docker "${base[@]}" "$GITLEAKS_IMAGE" dir --no-banner --redact=100 /src ;;
+	trivy-fs)
+		echo "The local DB must be fetched once by the owner with trivy-db-update." >&2
+		exec docker "${base[@]}" -v llh-trivy-db:/cache:ro "$TRIVY_IMAGE" fs --scanners vuln --cache-dir /cache --cache-backend memory --offline-scan --skip-db-update --skip-java-db-update /src ;;
+	osv)
+		echo "OSV uses the preloaded llh-osv-db volume; missing advisory coverage must be reported." >&2
+		exec docker "${base[@]}" -v llh-osv-db:/cache:ro -e OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=/cache "$OSV_IMAGE" --offline -r /src ;;
+esac

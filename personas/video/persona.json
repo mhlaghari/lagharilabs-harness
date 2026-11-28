@@ -1,0 +1,35 @@
+{
+	"name": "video",
+	"soul": "SOUL.md",
+	"context": [
+		"~/Documents/Documents/MyProjects/laghari-vault/wiki/references/lagharilabs-brand.md",
+		"~/Documents/Documents/MyProjects/laghari-vault/wiki/references/lagharilabs-film-method.md"
+	],
+	"skills": [
+		"skills-video"
+	],
+	"pathPrepend": [
+		"/opt/homebrew/opt/ffmpeg-full/bin",
+		"bin/video"
+	],
+	"env": {
+		"DO_NOT_TRACK": "1",
+		"HF_HUB_OFFLINE": "1"
+	},
+	"blockReads": [
+		"elevenlabs",
+		"heygen",
+		"runpod",
+		"\\bmodal\\s+(run|deploy)\\b",
+		"replicate",
+		"api\\.openai\\.com",
+		"ideogram",
+		"dewatermark\\.py",
+		"upload_parts\\.py",
+		"\\bnpx\\s+(?:-[^\\s]+\\s+)*ffmpeg-skill(?:@[^\\s]+)?\\s+setup\\b",
+		"\\b(?:schedule_post|post_comment|youtube_upload)\\.py",
+		"\\bremotion\\s+(lambda|cloudrun)\\b"
+	],
+	"blockReason": "Video production stays on this Mac. This persona never uploads or posts media. Use the local video tools.",
+	"skillsOnDemand": true
+}

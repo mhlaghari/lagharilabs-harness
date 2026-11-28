@@ -1,0 +1,35 @@
+{
+	"name": "security",
+	"scope": true,
+	"soul": "SOUL.md",
+	"context": [],
+	"skills": [
+		"skills-sec"
+	],
+	"env": {
+		"PI_OFFLINE": "1",
+		"PI_LENS_DISABLE_TOOL_INSTALL": "1",
+		"PI_LENS_DISABLE_LSP_INSTALL": "1"
+	},
+	"pathPrepend": [
+		"bin/sec"
+	],
+	"denyTools": [
+		"delegate",
+		"web_search",
+		"fetch_content",
+		"web_fetch",
+		"get_search_content",
+		"source_check",
+		"mcp",
+		"codemode",
+		"subagent"
+	],
+	"blockReads": [
+		"/etc/shadow",
+		"security\\s+dump-keychain",
+		"\\.aws/credentials"
+	],
+	"blockReason": "Security review excludes credential stores.",
+	"skillsOnDemand": true
+}

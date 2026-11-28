@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { echo "Usage: qc <video>"; }
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then usage; exit 0; fi
+[[ $# == 1 ]] || { usage >&2; exit 2; }
+[[ -f $1 ]] || { echo "Video file missing: $1" >&2; exit 1; }
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+export PATH="/opt/homebrew/opt/ffmpeg-full/bin:$PATH"
+if ! python3 -B -c 'import numpy' 2>/dev/null; then
+	echo "QC frame checks require Python 3 with NumPy, plus ffmpeg and ffprobe." >&2
+	echo 'Use the existing voice-clone interpreter: PATH="$HOME/Documents/Documents/MyProjects/voice-clone/.venv/bin:$PATH" qc <video>' >&2
+	exit 1
+fi
+exec python3 -B "$root/skills-video/video-design/tools/qc.py" --render "$1"

@@ -1,0 +1,106 @@
+{
+  "$comment": "LLH profiles. `llh <name>` loads the bundles in order. `patch` is the lowest harness.json layer (global, project and --patch files override it). Your own ~/.pi/agent/llh-profiles.json adds profiles; a same-named one replaces the shipped one.",
+  "default": "code",
+  "profiles": {
+    "code": {
+      "about": "everyday coding",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "workers",
+        "planning",
+        "web",
+        "lens",
+        "craft",
+        "phone",
+        "voice"
+      ]
+    },
+    "full": {
+      "about": "everything installed",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "workers",
+        "planning",
+        "web",
+        "browser",
+        "lens",
+        "goals",
+        "shell",
+        "writing",
+        "craft",
+        "web-craft",
+        "phone",
+        "voice"
+      ]
+    },
+    "lean": {
+      "about": "slow link or quick questions",
+      "bundles": [
+        "core",
+        "look",
+        "memory"
+      ],
+      "patch": {
+        "vault": {
+          "budget": 600
+        }
+      }
+    },
+    "research": {
+      "about": "reading the web and browsing",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "web",
+        "browser",
+        "workers"
+      ]
+    },
+    "worker": {
+      "about": "headless runs: -p, subagents, Stuntman",
+      "bundles": [
+        "headless"
+      ]
+    },
+    "marketing": {
+      "about": "LaghariLabs marketing: strategy, copy, LinkedIn, in Hamza's brand voice",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "web",
+        "browser",
+        "marketing",
+        "persona"
+      ],
+      "persona": "personas/marketing"
+    },
+    "video": {
+      "about": "Local film production and editing: Remotion, ffmpeg, local ASR and voice clone",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "persona"
+      ],
+      "persona": "personas/video"
+    },
+    "security": {
+      "about": "Defensive security review of your own code and systems, scope-guarded and local only",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona",
+        "scope"
+      ],
+      "persona": "personas/security"
+    }
+  }
+}

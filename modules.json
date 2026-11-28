@@ -1,0 +1,350 @@
+{
+  "$comment": "LLH module catalog. A module is an LLH extension (llh), an installed Pi package (npm, under ~/.pi/agent/npm/node_modules), a skills pack installed with `pi install git:` (git + the skills to load; settings.json keeps its skills out of discovery) or a Pi built-in (builtin). Bundles group modules; profiles.json orders bundles. See docs/modules-and-profiles.md.",
+  "modules": {
+    "guards": {
+      "llh": "extensions/guards.ts",
+      "about": "loop guard, protected paths, risky-command confirm"
+    },
+    "roles": {
+      "llh": "extensions/roles.ts",
+      "about": "model roles, local/cloud switch"
+    },
+    "prune": {
+      "llh": "extensions/prune.ts",
+      "about": "old images out of requests"
+    },
+    "meter": {
+      "llh": "extensions/meter.ts",
+      "about": "request size, cache hits, DGX link"
+    },
+    "warm": {
+      "llh": "extensions/warm.ts",
+      "about": "keeps the DGX prompt cache warm"
+    },
+    "checkpoint": {
+      "llh": "extensions/checkpoint.ts",
+      "about": "git checkpoints, /rewind"
+    },
+    "verify": {
+      "llh": "extensions/verify.ts",
+      "about": "runs project checks after edits"
+    },
+    "handoff": {
+      "llh": "extensions/handoff.ts",
+      "about": "Stuntman handoffs: nudge before stop, /scaffold, /handoff"
+    },
+    "notify": {
+      "llh": "extensions/notify.ts",
+      "about": "macOS notice when a long run ends"
+    },
+    "ask": {
+      "npm": "@juicesharp/rpiv-ask-user-question",
+      "about": "model asks you structured questions"
+    },
+    "btw": {
+      "npm": "pi-btw",
+      "about": "/btw side questions"
+    },
+    "context-view": {
+      "npm": "pi-context-view",
+      "about": "/context view"
+    },
+    "prefix-cache": {
+      "npm": "pi-prefix-cache-compaction",
+      "about": "compaction that keeps the prompt cache"
+    },
+    "llama-cpp": {
+      "builtin": "llama.cpp",
+      "about": "local llama.cpp provider"
+    },
+    "brand": {
+      "llh": "extensions/brand.ts",
+      "about": "banner, title, where-you-left-off card, /profile"
+    },
+    "companion": {
+      "llh": "extensions/companion.ts",
+      "about": "live Vexel above the editor"
+    },
+    "vault": {
+      "llh": "extensions/vault.ts",
+      "about": "second-brain recall and capture"
+    },
+    "names": {
+      "llh": "extensions/names.ts",
+      "about": "fixes dictated names"
+    },
+    "delegate": {
+      "llh": "extensions/delegate.ts",
+      "about": "Stuntman workers"
+    },
+    "subagents": {
+      "npm": "pi-subagents",
+      "about": "child agents and workflows"
+    },
+    "plan-mode": {
+      "npm": "@narumitw/pi-plan-mode",
+      "about": "read-only /plan mode"
+    },
+    "todo": {
+      "npm": "@juicesharp/rpiv-todo",
+      "about": "todo list for the model"
+    },
+    "plannotator": {
+      "npm": "@plannotator/pi-extension",
+      "about": "plan review with annotations"
+    },
+    "web": {
+      "npm": "pi-web-access",
+      "about": "web search, fetch, PDFs"
+    },
+    "mcp": {
+      "builtin": "mcp",
+      "about": "MCP servers (Playwright)"
+    },
+    "codemode": {
+      "builtin": "codemode",
+      "about": "script runner, reaches MCP tools"
+    },
+    "lens": {
+      "npm": "pi-lens",
+      "about": "LSP, linters, type checks after edits"
+    },
+    "goals": {
+      "npm": "pi-goal-x",
+      "about": "/goal long runs"
+    },
+    "shell": {
+      "npm": "pi-interactive-shell",
+      "about": "interactive shell sessions"
+    },
+    "ste": {
+      "npm": "agent-ste",
+      "about": "Simplified Technical English checks"
+    },
+    "craft": {
+      "git": "github.com/addyosmani/agent-skills",
+      "skills": [
+        "test-driven-development",
+        "debugging-and-error-recovery",
+        "code-review-and-quality",
+        "code-simplification",
+        "incremental-implementation",
+        "source-driven-development"
+      ],
+      "about": "Addy Osmani: TDD, debugging, review, simplify, slices, docs-first"
+    },
+    "web-craft": {
+      "git": "github.com/addyosmani/agent-skills",
+      "skills": [
+        "frontend-ui-engineering",
+        "performance-optimization",
+        "accessibility-engineering",
+        "security-and-hardening"
+      ],
+      "about": "Addy Osmani: UI, performance, accessibility, hardening"
+    },
+    "marketing-skills": {
+      "git": "github.com/coreyhaines31/marketingskills",
+      "skills": [
+        "ai-seo",
+        "cold-email",
+        "community-marketing",
+        "competitors",
+        "copy-editing",
+        "copywriting",
+        "cro",
+        "customer-research",
+        "directory-submissions",
+        "emails",
+        "launch",
+        "marketing-plan",
+        "marketing-psychology",
+        "product-marketing",
+        "public-relations",
+        "schema",
+        "seo-audit",
+        "social",
+        "video",
+        "ads",
+        "ad-creative",
+        "analytics",
+        "attribution",
+        "conversion-tracking",
+        "content-strategy",
+        "pricing",
+        "offers",
+        "ab-testing",
+        "competitor-profiling"
+      ],
+      "about": "Corey Haines marketing: strategy, copy, CRO, SEO, ads, analytics, pricing",
+      "onDemand": true
+    },
+    "linkedin": {
+      "git": "github.com/sergebulaev/linkedin-skills",
+      "skills": [
+        "linkedin-comment-drafter",
+        "linkedin-content-planner",
+        "linkedin-employee-advocacy",
+        "linkedin-engager-analytics",
+        "linkedin-hook-extractor",
+        "linkedin-humanizer",
+        "linkedin-interviewer",
+        "linkedin-post-writer",
+        "linkedin-profile-optimizer",
+        "linkedin-reply-handler",
+        "linkedin-repurposer",
+        "linkedin-thread-monitor"
+      ],
+      "about": "LinkedIn: plan, draft, hooks, humanize, reply (posting gated)",
+      "onDemand": true
+    },
+    "persona": {
+      "llh": "extensions/persona.ts",
+      "about": "persona rules in code: blocked reads, voice check on drafts"
+    },
+    "agent-browser": {
+      "llh": "extensions/browser.ts",
+      "prompt": "lib/browser-note.md",
+      "about": "Browse with the private agent-browser CLI through bash (pinned 0.44.0, replaces Playwright MCP)"
+    },
+    "spill": {
+      "llh": "extensions/spill.ts",
+      "about": "Large tool results from package tools go to a file; the model sees the start, the end and the path"
+    },
+    "title": {
+      "llh": "extensions/title.ts",
+      "about": "Names each session from its first prompt with the local tiny model"
+    },
+    "sessions": {
+      "llh": "extensions/sessions.ts",
+      "about": "Search and read earlier local Pi sessions (session_search tool, /sessions)"
+    },
+    "duel": {
+      "llh": "extensions/duel.ts",
+      "about": "/duel: two Stuntman workers (DGX vs Codex by default) in private copies, scoreboard, /duel pick"
+    },
+    "learn": {
+      "llh": "extensions/learn.ts",
+      "about": "/learn: turn a hard-won lesson into a skill, staged and saved only after you approve; /learn stale archives unused ones"
+    },
+    "phone": {
+      "llh": "extensions/phone.ts",
+      "about": "/phone on: watch, message and stop this session from the iPhone over the tailnet (off by default; approvals stay at the Mac)"
+    },
+    "voice": {
+      "llh": "extensions/voice.ts",
+      "about": "/voice on, then F8: talk to LLH (local ASR, names fixed), hear a short spoken summary (say or your voice clone)"
+    },
+    "edit-hints": {
+      "llh": "extensions/edit-hints.ts",
+      "about": "A failed edit shows the closest current lines, or says the change is already there"
+    },
+    "consult": {
+      "llh": "extensions/consult.ts",
+      "about": "/consult: one question to a cloud review model; you see and confirm the exact text sent"
+    },
+    "probe": {
+      "llh": "extensions/probe.ts",
+      "about": "/probe: run one Node test under the inspector and give the model the stack and values at a line"
+    },
+    "skillbook": {
+      "llh": "extensions/skillbook.ts",
+      "about": "On-demand skills: a short name list in the request, full instructions loaded by the skill tool"
+    },
+    "scope": {
+      "llh": "extensions/scope.ts",
+      "about": "Security persona: only targets in ~/.pi/agent/llh-scope.json, weaponised tools blocked, local models only, findings checked"
+    }
+  },
+  "bundles": {
+    "core": [
+      "guards",
+      "roles",
+      "prune",
+      "meter",
+      "warm",
+      "checkpoint",
+      "verify",
+      "handoff",
+      "notify",
+      "ask",
+      "btw",
+      "context-view",
+      "prefix-cache",
+      "llama-cpp",
+      "spill",
+      "title",
+      "edit-hints",
+      "skillbook"
+    ],
+    "look": [
+      "brand",
+      "companion"
+    ],
+    "memory": [
+      "vault",
+      "names",
+      "sessions",
+      "learn"
+    ],
+    "workers": [
+      "delegate",
+      "subagents",
+      "duel",
+      "consult"
+    ],
+    "planning": [
+      "plan-mode",
+      "todo",
+      "plannotator"
+    ],
+    "web": [
+      "web"
+    ],
+    "browser": [
+      "agent-browser"
+    ],
+    "lens": [
+      "lens",
+      "probe"
+    ],
+    "goals": [
+      "goals"
+    ],
+    "shell": [
+      "shell"
+    ],
+    "writing": [
+      "ste"
+    ],
+    "headless": [
+      "guards",
+      "roles",
+      "prune",
+      "verify",
+      "llama-cpp"
+    ],
+    "craft": [
+      "craft"
+    ],
+    "web-craft": [
+      "web-craft"
+    ],
+    "marketing": [
+      "marketing-skills",
+      "linkedin"
+    ],
+    "persona": [
+      "persona"
+    ],
+    "phone": [
+      "phone"
+    ],
+    "voice": [
+      "voice"
+    ],
+    "scope": [
+      "scope"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+rules:
+  - id: python-unverified-tls-context
+    languages: [python]
+    severity: WARNING
+    message: This context disables TLS certificate verification. Check its callers and use ssl.create_default_context() for authenticated connections.
+    pattern: ssl._create_unverified_context(...)

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Laghari Labs Harness launcher. bin/llh.ts picks a profile (profiles.json, modules.json)
+# and starts pi with only that profile's modules. `llh --profiles` lists them.
+self="$0"
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case "$target" in /*) self="$target" ;; *) self="$(dirname "$self")/$target" ;; esac
+done
+exec node --disable-warning=ExperimentalWarning "$(dirname "$self")/llh.ts" "$@"

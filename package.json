@@ -1,0 +1,48 @@
+{
+  "name": "@lagharilabs/harness",
+  "version": "0.5.0",
+  "description": "Laghari Labs Harness — a personal Pi coding-agent package: sovereign-by-default model routing, native Stuntman delegation, verification gates, vault recall.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "lagharilabs"
+  ],
+  "license": "MIT",
+  "author": "Hamza Laghari",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mhlaghari/lagharilabs-harness.git"
+  },
+  "homepage": "https://github.com/mhlaghari/lagharilabs-harness#readme",
+  "bugs": "https://github.com/mhlaghari/lagharilabs-harness/issues",
+  "pi": {
+    "extensions": [
+      "./extensions/*.ts"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "prompts": [
+      "./prompts/*.md"
+    ],
+    "themes": [
+      "./themes/*.json"
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "load-test": "bash bin/load-test.sh",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

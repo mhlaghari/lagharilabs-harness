@@ -1,0 +1,69 @@
+{
+  "$comment": "Marketing persona. bin/llh appends `soul` and each `context` file to the system prompt (--append-system-prompt), so the cache warm-up still matches. extensions/persona.ts blocks reads matching `blockReads` and runs `voiceCheck` on ```draft blocks before a run settles. Rules come from hermes-os brand-voice.md (\u00a75, \u00a78) and the vault brand reference.",
+  "name": "marketing",
+  "soul": "SOUL.md",
+  "context": [
+    "~/Documents/Documents/MyProjects/hermes-os/brand-scribe-staging/brand-voice.md",
+    "~/Documents/Documents/MyProjects/laghari-vault/wiki/references/lagharilabs-brand.md"
+  ],
+  "blockReads": [
+    "voice-profile\\.md"
+  ],
+  "blockReason": "That file is a skill pack author's sample voice, not Hamza's. Use the Brand Voice document in your system prompt instead.",
+  "voiceCheck": {
+    "namesFile": "~/Documents/Documents/MyProjects/laghari-vault/wiki/me/names.md",
+    "avoid": {
+      "game-changer": "say the specific change and a number",
+      "revolutionary": "say the specific change and a number",
+      "the future of": "say the specific change and a number",
+      "the rise of": "say the specific change and a number",
+      "leverage": "write \"use\"",
+      "utilize": "write \"use\"",
+      "facilitate": "write \"use\" or the real verb",
+      "unlock": "a concrete verb and the actual outcome",
+      "streamline": "a concrete verb and the actual outcome",
+      "seamless": "a concrete verb and the actual outcome",
+      "robust": "a concrete verb and the actual outcome",
+      "supercharge": "a concrete verb and the actual outcome",
+      "empower": "a concrete verb and the actual outcome",
+      "in today's fast-paced world": "a dated, specific event",
+      "in the era of AI": "a dated, specific event",
+      "delve": "just say the thing",
+      "dive deep": "just say the thing",
+      "deep dive": "just say the thing",
+      "let's explore": "just say the thing",
+      "let's unpack": "just say the thing",
+      "it's worth noting": "cut it, or commit to the claim",
+      "arguably": "cut it, or commit to the claim",
+      "thrilled to": "say what happened, plainly",
+      "excited to announce": "say what happened, plainly"
+    },
+    "vague": [
+      "much cheaper",
+      "much faster",
+      "significantly faster",
+      "significantly cheaper",
+      "significantly better",
+      "a lot cheaper",
+      "way faster"
+    ],
+    "forbidden": {
+      "lagharilabs.io": "lagharilabs.com"
+    },
+    "privateNames": [],
+    "maxEmoji": 1,
+    "hashtags": {
+      "min": 3,
+      "max": 5
+    },
+    "maxQuestions": 1,
+    "noExclamation": true,
+    "numbersNeedSource": true,
+    "sourceSignals": [
+      "measured",
+      "my measurement",
+      "my benchmark",
+      "benchmarked"
+    ]
+  }
+}

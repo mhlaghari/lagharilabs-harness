@@ -1,0 +1,176 @@
+{
+  "measuredAt": "2026-11-25T18:16:36.237Z",
+  "model": "dgx/deepseek-v4.1-flash",
+  "base": 7771,
+  "modules": {
+    "guards": {
+      "bytes": 0,
+      "tools": []
+    },
+    "roles": {
+      "bytes": 0,
+      "tools": []
+    },
+    "prune": {
+      "bytes": 0,
+      "tools": []
+    },
+    "meter": {
+      "bytes": 0,
+      "tools": []
+    },
+    "warm": {
+      "bytes": 0,
+      "tools": []
+    },
+    "checkpoint": {
+      "bytes": 0,
+      "tools": []
+    },
+    "verify": {
+      "bytes": 0,
+      "tools": []
+    },
+    "handoff": {
+      "bytes": 0,
+      "tools": []
+    },
+    "notify": {
+      "bytes": 0,
+      "tools": []
+    },
+    "ask": {
+      "bytes": 0,
+      "tools": []
+    },
+    "btw": {
+      "bytes": 713,
+      "tools": []
+    },
+    "context-view": {
+      "bytes": 0,
+      "tools": []
+    },
+    "prefix-cache": {
+      "bytes": 0,
+      "tools": []
+    },
+    "llama-cpp": {
+      "bytes": 0,
+      "tools": []
+    },
+    "brand": {
+      "bytes": 0,
+      "tools": []
+    },
+    "companion": {
+      "bytes": 0,
+      "tools": []
+    },
+    "vault": {
+      "bytes": 180,
+      "tools": []
+    },
+    "names": {
+      "bytes": 0,
+      "tools": []
+    },
+    "delegate": {
+      "bytes": 1702,
+      "tools": [
+        "delegate"
+      ]
+    },
+    "subagents": {
+      "bytes": 6828,
+      "tools": [
+        "subagent",
+        "contact_supervisor",
+        "bg_wait",
+        "subagent_supervisor"
+      ]
+    },
+    "plan-mode": {
+      "bytes": 2106,
+      "tools": [
+        "plan_mode_question",
+        "plan_mode_complete"
+      ]
+    },
+    "todo": {
+      "bytes": 5081,
+      "tools": [
+        "todo"
+      ]
+    },
+    "plannotator": {
+      "bytes": 0,
+      "tools": []
+    },
+    "web": {
+      "bytes": 4942,
+      "tools": [
+        "web_search",
+        "source_check",
+        "fetch_content",
+        "get_search_content"
+      ]
+    },
+    "mcp": {
+      "bytes": 173,
+      "tools": []
+    },
+    "codemode": {
+      "bytes": 0,
+      "tools": []
+    },
+    "lens": {
+      "bytes": 5036,
+      "tools": [
+        "lens_diagnostics",
+        "pi_lens_activate_tools"
+      ]
+    },
+    "goals": {
+      "bytes": 7733,
+      "tools": [
+        "get_goal",
+        "create_goal",
+        "update_goal",
+        "set_goal_tasks",
+        "update_goal_task",
+        "goal_questionnaire",
+        "propose_goal_draft"
+      ]
+    },
+    "shell": {
+      "bytes": 6238,
+      "tools": [
+        "interactive_shell"
+      ]
+    },
+    "ste": {
+      "bytes": 5484,
+      "tools": [
+        "ste_lint",
+        "say"
+      ]
+    },
+    "craft": {
+      "bytes": 4344,
+      "tools": []
+    },
+    "web-craft": {
+      "bytes": 2721,
+      "tools": []
+    },
+    "marketing-skills": {
+      "bytes": 17565,
+      "tools": []
+    },
+    "linkedin": {
+      "bytes": 8302,
+      "tools": []
+    }
+  }
+}
