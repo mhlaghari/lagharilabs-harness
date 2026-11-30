@@ -1,7 +1,8 @@
 /**
  * Roles Extension — role-based model routing with a sovereign cloud toggle.
  *
- * Local models by default; cloud only when explicitly toggled on.
+ * Local models by default; cloud only when explicitly toggled on. While cloud is off, every
+ * request to a cloud model is refused (see "The gate" below).
  * Named roles map to ordered model candidates; the first usable candidate wins.
  *
  * Config (harness.json — global ~/.pi/agent/harness.json, project .pi/harness.json):
@@ -22,6 +23,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { BRAND, chip, setColorMode } from "../lib/brand-kit.ts";
 import { projectLayer, section, topValue } from "../lib/config.ts";
+import { DEFAULT_LOCAL_PROVIDERS, isLocal, isLocalModel } from "../lib/local.ts";
 
 type Thinking = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -40,7 +42,7 @@ interface HarnessRolesConfig {
 
 const DEFAULT_CONFIG: HarnessRolesConfig = {
 	cloud: false,
-	localProviders: ["ollama", "llama.cpp", "lmstudio", "mlx", "vllm"],
+	localProviders: DEFAULT_LOCAL_PROVIDERS,
 	defaultRole: "worker",
 	roles: {
 		worker: [
@@ -82,20 +84,6 @@ function loadConfig(cwd: string): HarnessRolesConfig {
 	};
 }
 
-function isLocal(provider: string, localProviders: string[], baseUrl?: string): boolean {
-	const p = provider.toLowerCase();
-	if (localProviders.some((l) => l.toLowerCase() === p)) {
-		return true;
-	}
-	if (p.startsWith("llama")) {
-		return true;
-	}
-	if (baseUrl && (baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1"))) {
-		return true;
-	}
-	return false;
-}
-
 function inferRole(cfg: HarnessRolesConfig, provider: string, modelId: string): string | undefined {
 	for (const [name, candidates] of Object.entries(cfg.roles)) {
 		if (candidates.some((c) => c.provider === provider && c.model === modelId)) {
@@ -130,6 +118,17 @@ export default function (pi: ExtensionAPI) {
 			" " +
 			chip(BRAND.yellow, activeRole ?? "no role");
 		ctx.ui.setStatus("harness", text);
+	}
+
+	/** Cloud is off but the active model is a cloud model: nothing may be sent. */
+	function blocked(ctx: ExtensionContext): boolean {
+		return !cloud && !!ctx.model && !isLocalModel(ctx.cwd, ctx.model);
+	}
+
+	function refuse(ctx: ExtensionContext) {
+		const text = `Cloud is OFF — nothing was sent to ${ctx.model?.provider}/${ctx.model?.id}. Pick a local model with /model, or run /cloud on.`;
+		if (ctx.hasUI) ctx.ui.notify(text, "error");
+		else console.error(text);
 	}
 
 	/** Self-hosted endpoints (e.g. the DGX over Tailscale) can be offline; any HTTP answer counts as up. */
@@ -187,6 +186,12 @@ export default function (pi: ExtensionAPI) {
 			return true;
 		}
 		ctx.ui.notify(`role ${name}: no usable model\n${failures.join("\n")}`, "error");
+		if (blocked(ctx)) {
+			const local = ctx.modelRegistry.getAvailable().find((m) => isLocalModel(ctx.cwd, m));
+			if (local && (await pi.setModel(local))) {
+				ctx.ui.notify(`Cloud is OFF — using ${local.provider}/${local.id}`, "warning");
+			}
+		}
 		return false;
 	}
 
@@ -293,9 +298,36 @@ export default function (pi: ExtensionAPI) {
 			if (!activeRole && ctx.model) {
 				activeRole = inferRole(cfg, ctx.model.provider, ctx.model.id);
 			}
+			// A resumed session restores its own model, which can be a cloud one.
+			if (blocked(ctx)) {
+				await applyRole(cfg.defaultRole, ctx);
+			}
 		}
 		updateStatus(ctx);
 	});
+
+	// The gate. Every path that can send the conversation is refused while cloud is off and the
+	// model is a cloud one, however the session got there. `context_with_system` covers runs an
+	// extension starts and providers that never fire `before_provider_request` (claude-bridge);
+	// it empties the transcript because an abort alone can race the provider's start.
+	pi.on("input", (_event, ctx) => {
+		if (!blocked(ctx)) return undefined;
+		refuse(ctx);
+		return { action: "handled" };
+	});
+	pi.on("context_with_system", (_event, ctx) => {
+		if (!blocked(ctx)) return undefined;
+		ctx.abort();
+		refuse(ctx);
+		return { messages: [] };
+	});
+	pi.on("before_provider_request", (_event, ctx) => {
+		if (!blocked(ctx)) return undefined;
+		ctx.abort();
+		return {};
+	});
+	pi.on("session_before_compact", (_event, ctx) => (blocked(ctx) ? { cancel: true } : undefined));
+	pi.on("session_before_tree", (event, ctx) => (blocked(ctx) && event.preparation.userWantsSummary ? { cancel: true } : undefined));
 
 	pi.on("model_select", async (event, ctx) => {
 		if (event.source !== "restore") {
