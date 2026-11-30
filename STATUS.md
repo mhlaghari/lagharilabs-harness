@@ -21,7 +21,7 @@
 | Community packages (btw, goal-x, plannotator, context-view) | installed 24 Nov, pinned |
 | Next bets: local guard, /duel, voice loop, phone | built 27 Nov (classifier on the DGX, `/duel`, `/voice`, `/phone`); live phone/voice/duel tests pending |
 | v0.5 (27 Nov): guards v2, shadow-git rewind, spill, titles, agent-browser, delegate contract + work copies, sessions search, /learn, video + security personas, trust, edit hints, /consult, /probe, skillbook, verify digest, harness-eval | built and merged; 173 tests, load 36/36, eval 4/4 |
-| Claude via Claude Code (`pi-claude-bridge@0.13.1`, bundle `cloud`) | done 30 Nov, live on Haiku and Opus; not committed |
+| Claude via Claude Code (`pi-claude-bridge@0.13.1`, bundle `cloud`) | done 30 Nov, live on Haiku and Opus |
 | ChatGPT via Pi `/login openai` | done 30 Nov, live on `gpt-6.2-astra` |
 | Cloud-off gate (`roles.ts`, `lib/local.ts`) and vault recall on local models only | done 30 Nov, 9 tests, live with controls |
 | Local worker fallback `qwen3.6:35b` | config fixed 30 Nov, not run yet |
@@ -33,7 +33,7 @@
 ## Next
 Owner to-do and a short summary of v0.5: `TODO.md` (local only, not in git).
 
-1. Run the local fallback once on the charger. Owner decides on merging and pushing `cloud-models`.
+1. Run the local fallback once on the charger.
 2. Use it for a day (`llh`), note friction. Live-test `/duel`, `/phone` (after `tailscale serve`), `/voice`, `llh video`, `llh security` (pull images first).
 3. Install Tier 0 packages selectively.
 4. Tier 2: Floor integration, council, hybrid memory.
