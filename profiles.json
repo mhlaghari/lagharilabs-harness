@@ -14,7 +14,8 @@
         "lens",
         "craft",
         "phone",
-        "voice"
+        "voice",
+        "cloud"
       ]
     },
     "full": {
@@ -34,7 +35,8 @@
         "craft",
         "web-craft",
         "phone",
-        "voice"
+        "voice",
+        "cloud"
       ]
     },
     "lean": {
@@ -42,7 +44,8 @@
       "bundles": [
         "core",
         "look",
-        "memory"
+        "memory",
+        "cloud"
       ],
       "patch": {
         "vault": {
@@ -58,7 +61,8 @@
         "memory",
         "web",
         "browser",
-        "workers"
+        "workers",
+        "cloud"
       ]
     },
     "worker": {

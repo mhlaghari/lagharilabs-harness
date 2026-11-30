@@ -110,10 +110,10 @@ A profile is an ordered list of bundles (`profiles.json`). A bundle is a list of
 
 | Profile | Bundles | Fixed bytes per request |
 |---|---|---|
-| `code` (default) | core, look, memory, workers, planning, web, lens, craft, phone, voice | 37 KB (measured) |
+| `code` (default) | core, look, memory, workers, planning, web, lens, craft, phone, voice, cloud | 37 KB (measured) |
 | `full` | everything installed | 58 KB |
-| `lean` | core, look, memory. For a slow link and quick questions. | 10 KB |
-| `research` | core, look, memory, web, browser, workers | — |
+| `lean` | core, look, memory, cloud. For a slow link and quick questions. | 10 KB |
+| `research` | core, look, memory, web, browser, workers, cloud | — |
 | `marketing` | core, look, memory, web, browser, marketing skills on demand, persona | ≈17 KB plus the soul and brand voice (was 56 KB) |
 | `video` | core, look, memory, persona: Remotion, video-design and ffmpeg skills on demand, plus `bin/video/*` wrappers | — |
 | `security` | core, look, memory, lens, persona, scope: security skills on demand, plus `bin/sec/*` Docker scanners | — |

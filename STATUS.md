@@ -21,6 +21,10 @@
 | Community packages (btw, goal-x, plannotator, context-view) | installed 24 Nov, pinned |
 | Next bets: local guard, /duel, voice loop, phone | built 27 Nov (classifier on the DGX, `/duel`, `/voice`, `/phone`); live phone/voice/duel tests pending |
 | v0.5 (27 Nov): guards v2, shadow-git rewind, spill, titles, agent-browser, delegate contract + work copies, sessions search, /learn, video + security personas, trust, edit hints, /consult, /probe, skillbook, verify digest, harness-eval | built and merged; 173 tests, load 36/36, eval 4/4 |
+| Claude via Claude Code (`pi-claude-bridge@0.13.1`, bundle `cloud`) | done 30 Nov, live on Haiku and Opus; not committed |
+| ChatGPT via Pi `/login openai` | done 30 Nov, live on `gpt-6.2-astra` |
+| `roles.ts`: cloud model can stay active with cloud off | open bug, found 30 Nov (see HANDOFF) |
+| Local worker fallback `qwen3.6:35b-a3b-nvfp4` | broken: not in Ollama (found 30 Nov, not fixed) |
 | Installed into Pi (`pi install ./`, `~/.pi/agent/harness.json`, `models.json`) | done |
 | Tier 0 community packages | not installed — run `bin/install-tier0.sh` after reading it |
 | Codex as Stuntman worker | works again 27 Nov (Stuntman 0.14.0, codex 0.172) |
@@ -29,6 +33,7 @@
 ## Next
 Owner to-do and a short summary of v0.5: `TODO.md` (local only, not in git).
 
-1. Use it for a day (`llh`), note friction. Live-test `/duel`, `/phone` (after `tailscale serve`), `/voice`, `llh video`, `llh security` (pull images first).
-2. Install Tier 0 packages selectively.
-3. Tier 2: Floor integration, council, hybrid memory.
+1. Fix `roles.ts` so cloud-off blocks every cloud request; skip vault auto-recall on cloud models. Owner decides on the Ollama fallback and on committing the 30 Nov edits.
+2. Use it for a day (`llh`), note friction. Live-test `/duel`, `/phone` (after `tailscale serve`), `/voice`, `llh video`, `llh security` (pull images first).
+3. Install Tier 0 packages selectively.
+4. Tier 2: Floor integration, council, hybrid memory.

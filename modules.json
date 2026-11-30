@@ -57,6 +57,10 @@
       "builtin": "llama.cpp",
       "about": "local llama.cpp provider"
     },
+    "claude-bridge": {
+      "npm": "pi-claude-bridge",
+      "about": "Claude models through your Claude Code login"
+    },
     "brand": {
       "llh": "extensions/brand.ts",
       "about": "banner, title, where-you-left-off card, /profile"
@@ -345,6 +349,9 @@
     ],
     "scope": [
       "scope"
+    ],
+    "cloud": [
+      "claude-bridge"
     ]
   }
 }
