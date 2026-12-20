@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { BRAND, chip } from "../lib/brand-kit.ts";
 import { canonicalPath, isDirectory, loadApprovals, projectRoot, saveApproval } from "../lib/approvals.ts";
 import { sessionClassifier, type ClassifierOptions } from "../lib/classifier.ts";
 import { section } from "../lib/config.ts";
@@ -21,7 +22,7 @@ function start(ctx: ExtensionContext) {
 		remembered = new Set();
 	}
 	return {
-		config, dir, file, project, remembered, loop: new LoopGuard(config),
+		config, dir, file, project, remembered, allowAll: false, loop: new LoopGuard(config),
 		classifier: sessionClassifier(ctx.cwd, ctx.modelRegistry, config.classifier),
 	};
 }
@@ -31,6 +32,18 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", (_event, ctx) => {
 		session?.classifier?.close();
 		session = start(ctx);
+		ctx.ui.setStatus("allow", undefined);
+	});
+	pi.registerCommand("allow", {
+		description: "Skip the risky-command prompts for this session: /allow on|off|status. The hard floor, secret reads and guards.deny still apply.",
+		handler: async (args, ctx) => {
+			const arg = (args ?? "").trim().toLowerCase();
+			if (arg === "on" || arg === "off") {
+				session.allowAll = arg === "on";
+				ctx.ui.setStatus("allow", session.allowAll ? chip(BRAND.yellow, "ALLOW ALL") : undefined);
+			}
+			ctx.ui.notify(`allow: ${session.allowAll ? "on (this session only; the hard floor, secret reads and guards.deny still apply)" : "off"}`, "info");
+		},
 	});
 	pi.on("session_shutdown", () => session?.classifier?.close());
 
@@ -65,6 +78,10 @@ export default function (pi: ExtensionAPI) {
 		if (shell !== undefined && typeof override === "string") paths.cwd = resolvePath(override, paths);
 		const options = { ...paths, tui, config: state.config, remembered: state.remembered, classifier: !!state.classifier };
 		let decision = decide(call, options);
+		if (state.allowAll && (decision.action === "classify" || decision.action === "ask" && decision.rule === "dangerous")) {
+			log(decision.rule, "allow", "allow-all");
+			decision = { rule: "allow", action: "allow" };
+		}
 		if (decision.action === "classify" && state.classifier) {
 			const verdict = await state.classifier.judge({ command, cwd: paths.cwd, project: state.project });
 			decision = decide(call, { ...options, verdict });

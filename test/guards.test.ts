@@ -278,7 +278,11 @@ test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, lo
 	type Result = { block?: boolean; reason?: string; content?: unknown[]; structuredContent?: unknown } | undefined;
 	type Handler = (event: Record<string, unknown>, ctx: ExtensionContext) => Result | Promise<Result>;
 	const handlers = new Map<string, Handler>();
-	guards({ on: (name: string, fn: Handler) => handlers.set(name, fn) } as unknown as ExtensionAPI);
+	const commands = new Map<string, (args: string, ctx: ExtensionContext) => Promise<void>>();
+	guards({
+		on: (name: string, fn: Handler) => handlers.set(name, fn),
+		registerCommand: (name: string, def: { handler: (args: string, ctx: ExtensionContext) => Promise<void> }) => commands.set(name, def.handler),
+	} as unknown as ExtensionAPI);
 	let answer = "Allow once";
 	let verdict = "DENY unknown write";
 	const prompts: string[][] = [];
@@ -290,7 +294,7 @@ test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, lo
 				assert.deepEqual(options, { blockedKind: "permission" });
 				prompts.push(choices);
 				return answer;
-			}, notify() {},
+			}, notify() {}, setStatus() {},
 		},
 	};
 	const emit = (type: string, event = {}) => handlers.get(type)!(event, ctx as unknown as ExtensionContext);
@@ -327,6 +331,22 @@ test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, lo
 			assert.deepEqual(result?.content, text("same\nLoop guard: same call, same result as before (2 times). Change approach before repeating it."));
 		}
 	}
+	// /allow on skips the dangerous-command prompt and the classifier, but not the floor or secret reads.
+	ctx.mode = "tui"; answer = "Deny"; verdict = "DENY unknown write";
+	await emit("session_start");
+	await commands.get("allow")!("on", ctx as unknown as ExtensionContext);
+	assert.equal(await call("custom build"), undefined);
+	assert.equal(await call("rm -rf ./dist"), undefined);
+	assert.equal(prompts.length, 0);
+	assert.ok((await call("rm -rf ~"))?.block);
+	assert.ok((await call("cat .env"))?.block);
+	assert.equal(prompts.splice(0).length, 2);
+	await commands.get("allow")!("off", ctx as unknown as ExtensionContext);
+	assert.ok((await call("custom build"))?.block);
+	await commands.get("allow")!("on", ctx as unknown as ExtensionContext);
+	await emit("session_start"); // a new session starts with it off
+	assert.ok((await call("custom build"))?.block);
+	prompts.length = 0;
 	await emit("session_shutdown");
 	const logs = readFileSync(join(dir, "llh-guard-log.jsonl"), "utf8").trim().split("\n").map(s => JSON.parse(s));
 	for (const row of logs) {
