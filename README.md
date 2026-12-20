@@ -117,7 +117,12 @@ A profile is an ordered list of bundles (`profiles.json`). A bundle is a list of
 | `marketing` | core, look, memory, web, browser, marketing skills on demand, persona | ≈17 KB plus the soul and brand voice (was 56 KB) |
 | `video` | core, look, memory, persona: Remotion, video-design and ffmpeg skills on demand, plus `bin/video/*` wrappers | — |
 | `security` | core, look, memory, lens, persona, scope: security skills on demand, plus `bin/sec/*` Docker scanners | — |
+| `planner` | core, look, memory, lens, persona. Reads the code and writes a spec; `edit` and `write` are denied. | — |
+| `executor` | core, look, memory, lens, persona. Carries out a spec exactly, runs its checks, reports. | — |
+| `reviewer` | core, look, memory, lens, persona. Reads the diff and the code around it; `edit` and `write` are denied. | — |
 | `worker` | guards, roles, prune, verify. For headless runs. | — |
+
+A persona sets the job and a role sets the model, so you can pair them freely: `llh planner --role fast` or `llh executor --role deep`. The roles `deep`, `fast` and `cheap` are price tiers in your own `~/.pi/agent/harness.json`; edit their model lists there.
 
 ```bash
 llh                      # default profile (code)

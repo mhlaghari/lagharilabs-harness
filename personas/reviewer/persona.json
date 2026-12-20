@@ -1,0 +1,9 @@
+{
+	"name": "reviewer",
+	"soul": "SOUL.md",
+	"context": [],
+	"denyTools": [
+		"edit",
+		"write"
+	]
+}

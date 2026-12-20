@@ -105,6 +105,39 @@
         "scope"
       ],
       "persona": "personas/security"
+    },
+    "planner": {
+      "about": "Plan only: reads the code and writes a spec for another model; cannot edit or write files",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/planner"
+    },
+    "executor": {
+      "about": "Carry out a spec exactly, run its checks and report; no redesign",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/executor"
+    },
+    "reviewer": {
+      "about": "Review a change: reads the diff and the code around it; cannot edit or write files",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/reviewer"
     }
   }
 }
