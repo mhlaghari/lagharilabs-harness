@@ -42,8 +42,13 @@ jobs:
           Copy-Item "packaging/windows/Node-LICENSE.txt" (Join-Path $Runtime "LICENSE") -Force
           Copy-Item "packaging/windows/package.json" $Runtime -Force
           Copy-Item "packaging/windows/package-lock.json" $Runtime -Force
-          & npm ci --prefix $Runtime --ignore-scripts --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw "npm ci failed: $LASTEXITCODE" }
+          Push-Location -LiteralPath $Runtime
+          try {
+            & npm ci --ignore-scripts --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw "npm ci failed: $LASTEXITCODE" }
+          } finally {
+            Pop-Location
+          }
           $Cli = Join-Path $Runtime "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"
           if (-not (Test-Path $Cli)) { throw "Missing Pi CLI bundle: $Cli" }
           Copy-Item "packaging/windows/Pi-LICENSE.txt" (Join-Path $Runtime "PI-LICENSE") -Force

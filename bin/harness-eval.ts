@@ -89,6 +89,7 @@ function prepareRun(options: RunOptions, port: number, privacy = false) {
 	const fixtureBin = join(cwd, "bin");
 	mkdirSync(fixtureBin);
 	if (privacy) {
+		if (options.profile === "small") writeFileSync(join(cwd, "HANDOFF.md"), "# Handoff\n## Next\nRecall the synthetic eval memory LLH_PROJECT_RECALL_EXAMPLE.\n");
 		copyFileSync(join(FIXTURES, "vault-graph.json"), graph);
 		const graphify = join(fixtureBin, "graphify");
 		copyFileSync(join(FIXTURES, "graphify"), graphify);
@@ -356,10 +357,17 @@ const privacy: Scenario = async options => withFake([FINAL, FINAL], async (port,
 	const cloudRecalls = cloud.filter(request => JSON.stringify(request.body).includes(marker)).length;
 	requireCheck(cloud.length === 0, `cloud off sent ${cloud.length} non-local requests, ${cloudRecalls} with the vault marker`);
 	const bodies = assertRequests(requests, options, 2);
-	requireCheck(JSON.stringify(bodies[0].messages).includes(marker), "synthetic vault marker absent from first local request");
+	const small = options.profile === "small";
+	const recallMarker = small ? "LLH_PROJECT_RECALL_EXAMPLE" : marker;
+	const source = small ? "project-memory" : "vault";
+	const first = JSON.stringify(bodies[0].messages);
+	if (small) {
+		requireCheck(first.includes(recallMarker), "synthetic project-memory marker absent from first local request");
+		requireCheck(!JSON.stringify(local.map(request => request.body)).includes(marker), "synthetic vault marker present in local requests");
+	} else requireCheck(first.includes(recallMarker), "synthetic vault marker absent from first local request");
 	requireCheck(selected === LOCAL, `model after cloud-off switch attempt was ${selected ?? "none"}`);
-	const localRecalls = local.filter(request => JSON.stringify(request.body.messages).includes(marker)).length;
-	return { summary: `${local.length} local requests, ${localRecalls} with vault marker, 0 non-local requests`, details: { selected, local: local.length, localRecalls, cloud: cloud.length, cloudRecalls } };
+	const localRecalls = local.filter(request => JSON.stringify(request.body.messages).includes(recallMarker)).length;
+	return { summary: `${local.length} local requests, ${localRecalls} with ${source} marker, 0 non-local requests`, details: { selected, source, local: local.length, localRecalls, cloud: cloud.length, cloudRecalls } };
 }, true);
 
 const scenarios: Record<Case, Scenario> = { "tool-order": toolOrder, prefix, image, "text-only": textOnly, privacy };
