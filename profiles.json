@@ -18,6 +18,42 @@
         "cloud"
       ]
     },
+    "focus": {
+      "about": "coding with tasks, workers and diagnostics",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "workers",
+        "tasks",
+        "lens",
+        "craft",
+        "phone",
+        "voice",
+        "cloud"
+      ]
+    },
+    "small": {
+      "about": "small local models on tight budgets",
+      "bundles": [
+        "small"
+      ],
+      "patch": {
+        "compact": {
+          "toolBudgetBytes": 12000,
+          "keepRecent": 3
+        },
+        "memory": {
+          "budget": 800
+        },
+        "repoMap": {
+          "maxChars": 1800
+        },
+        "pacing": {
+          "enabled": true
+        }
+      }
+    },
     "full": {
       "about": "everything installed",
       "bundles": [
@@ -107,7 +143,7 @@
       "persona": "personas/security"
     },
     "planner": {
-      "about": "Plan only: reads the code and writes a spec for another model; cannot edit or write files",
+      "about": "Plan only: reads the code and writes a spec for another model; edit, write and ast_grep_replace are denied (the shell is not)",
       "bundles": [
         "core",
         "look",
@@ -123,13 +159,14 @@
         "core",
         "look",
         "memory",
+        "tasks",
         "lens",
         "persona"
       ],
       "persona": "personas/executor"
     },
     "reviewer": {
-      "about": "Review a change: reads the diff and the code around it; cannot edit or write files",
+      "about": "Review a change: reads the diff and the code around it; edit, write and ast_grep_replace are denied (the shell is not)",
       "bundles": [
         "core",
         "look",
@@ -138,6 +175,40 @@
         "persona"
       ],
       "persona": "personas/reviewer"
+    },
+    "debugger": {
+      "about": "Find the cause first: reproduce, narrow, fix the cause, add a test that fails before the fix",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "tasks",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/debugger"
+    },
+    "scout": {
+      "about": "Read-only explorer: returns a map of the code with file:line, no plans or opinions; edit, write and ast_grep_replace are denied (the shell is not)",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/scout"
+    },
+    "redteam": {
+      "about": "Tries to break your own code locally: harmless reproductions only; network and delegation tools are denied (the shell is not)",
+      "bundles": [
+        "core",
+        "look",
+        "memory",
+        "lens",
+        "persona"
+      ],
+      "persona": "personas/redteam"
     }
   }
 }

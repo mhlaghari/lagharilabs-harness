@@ -35,7 +35,7 @@ function isObject(v: unknown): v is Json {
 
 function parse(source: string, text: string): Layer | undefined {
 	try {
-		const data: unknown = JSON.parse(text);
+		const data: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
 		if (isObject(data)) return { source, data };
 		console.error(`harness config ${source}: not a JSON object`);
 	} catch (err) {
@@ -49,7 +49,7 @@ function fromFile(path: string): Layer | undefined {
 }
 
 /** Keys a project's .pi/harness.json can never set, trusted or not. */
-export const SENSITIVE_KEYS = ["cloud", "localProviders", "roles", "defaultRole", "guards", "phone", "stuntman", "consult", "scope"];
+export const SENSITIVE_KEYS = ["cloud", "localProviders", "roles", "defaultRole", "guards", "phone", "stuntman", "consult", "scope", "orchestrator"];
 
 export interface ProjectLayerStatus {
 	path: string;

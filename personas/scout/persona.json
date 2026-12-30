@@ -1,0 +1,10 @@
+{
+	"name": "scout",
+	"soul": "SOUL.md",
+	"context": [],
+	"denyTools": [
+		"edit",
+		"write",
+		"ast_grep_replace"
+	]
+}

@@ -30,7 +30,7 @@ export default function (pi) {
 		if (readFileSync(out, "utf-8")) return; // first request of the run only
 		const p = event.payload;
 		const tools = (p.tools ?? []).map((t) => t.function?.name ?? t.name);
-		writeFileSync(out, JSON.stringify({ bytes: JSON.stringify(p).length, tools }));
+		writeFileSync(out, JSON.stringify({ bytes: Buffer.byteLength(JSON.stringify(p), "utf8"), tools }));
 	});
 }
 `,

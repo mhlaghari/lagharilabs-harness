@@ -1,5 +1,5 @@
 // Shell inspection is lexical. Never expand a glob, execute a substitution, or source a script.
-import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ClassifierResult } from "./classifier.ts";
 
@@ -142,24 +142,72 @@ export interface GuardPaths {
 	isDirectory?: (path: string) => boolean;
 }
 
+const windowsPath = /^(?:[a-zA-Z]:[\\/]|\\\\)/;
+
+function isWindowsPath(path: string, platform = process.platform): boolean {
+	return platform === "win32" || windowsPath.test(path);
+}
+
+function stripExtendedPrefix(path: string): string {
+	return path.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\(?=[a-zA-Z]:[\\/])/, "");
+}
+
+// Normalize a resolved/absolute Windows path via win32.resolve/parse:
+// resolves dot segments, converts slashes to '/', lowercases, and trims non-root trailing slashes.
+function normalizeWindowsPath(path: string): string {
+	const cleaned = stripExtendedPrefix(path);
+	const resolved = windowsPath.test(cleaned) || /^\/\/[^/]+\/[^/]+/.test(cleaned) || process.platform === "win32"
+		? win32.resolve(cleaned) : cleaned;
+	const parsed = win32.parse(resolved);
+	const root = parsed.root.replace(/\\/g, "/").toLowerCase();
+	const slash = resolved.replace(/\\/g, "/").toLowerCase();
+	if (root && (slash === root || slash + "/" === root)) return root;
+	return slash.length > 1 ? slash.replace(/\/+$/, "") : slash;
+}
+
+function pathKey(path: string, windows = isWindowsPath(path)): string {
+	if (windows) return normalizeWindowsPath(path);
+	return path.replace(/\/+$/, "") || "/";
+}
+
+function isRootPath(key: string, windows: boolean): boolean {
+	if (key === "/") return true;
+	if (!windows) return false;
+	const parsed = win32.parse(key);
+	return Boolean(parsed.root) && parsed.dir === parsed.root && parsed.base === "";
+}
+
 export function resolvePath(path: string, paths: GuardPaths): string {
-	return resolve(paths.cwd, path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, () => paths.home));
+	const win = process.platform === "win32" || windowsPath.test(path) || windowsPath.test(paths.cwd) || windowsPath.test(paths.home);
+	const expanded = path.replace(win ? /^(?:~|\$HOME|\$\{HOME\})(?=[\\/]|$)/ : /^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, () => paths.home);
+	// A drive or UNC path (or Windows cwd) resolves with Win32 semantics even on POSIX hosts.
+	if (process.platform !== "win32" && (windowsPath.test(expanded) || windowsPath.test(paths.cwd))) {
+		return win32.resolve(paths.cwd, stripExtendedPrefix(expanded));
+	}
+	return resolve(paths.cwd, expanded);
 }
 
 function pathMatch(path: string, entries: string[], paths: GuardPaths): boolean {
 	const full = resolvePath(path, paths);
 	const physical = paths.canonical?.(full);
-	return [full, ...(physical && physical !== full ? [physical] : [])].some(file => {
+	return [full, ...(physical && physical !== full ? [physical] : [])].some(raw => {
+		const windows = isWindowsPath(raw);
+		const file = pathKey(raw, windows);
 		const parts = file.split("/");
-		return entries.some(entry => {
-			if (!entry) return false;
+		return entries.some(rawEntry => {
+			if (!rawEntry) return false;
+			// Normalize slashes before testing $HOME/${HOME}/~ so case-sensitive prefixes survive lowercasing.
+			const slashed = windows ? rawEntry.replace(/\\/g, "/") : rawEntry;
+			const entry = windows ? slashed.toLowerCase() : rawEntry;
 			if (entry === ".env" || entry === ".env.") {
 				return parts.some(p => (p === ".env" || p.startsWith(".env.")) && !/^\.env\.(example|sample|template)$/.test(p));
 			}
 			if (entry === ".pem" || entry === ".p12") return parts.some(p => p.endsWith(entry));
-			if (isAbsolute(entry) && entry !== "/.ssh/" && entry !== "/.git/" || /^(?:~|\$HOME|\$\{HOME\}|\.\.?)\//.test(entry)) {
-				const target = resolvePath(entry, paths);
-				return file === target || file.startsWith(target + "/");
+			if ((isAbsolute(slashed) || windowsPath.test(rawEntry)) && entry !== "/.ssh/" && entry !== "/.git/"
+				|| /^(?:~|\$HOME|\$\{HOME\})(?:\/|$)|^\.\.?\//.test(slashed)) {
+				const resolved = resolvePath(rawEntry, paths);
+				const target = pathKey(resolved, windows || isWindowsPath(resolved));
+				return file === target || file.startsWith(target.endsWith("/") ? target : target + "/");
 			}
 			const fragment = entry.replace(/^\/+|\/+$/g, "");
 			return fragment !== "" && (file + "/").includes("/" + fragment + "/");
@@ -232,18 +280,29 @@ function executable(words: string[]) {
 }
 
 function rootTarget(p: string, paths: GuardPaths): boolean {
-	const target = resolvePath(p, paths);
-	return target === "/" || target === paths.home;
+	const resolved = resolvePath(p, paths);
+	const windows = isWindowsPath(resolved);
+	const target = pathKey(resolved);
+	const home = pathKey(resolvePath(paths.home, paths));
+	return isRootPath(target, windows) || target === home;
 }
 
 function recursiveRemoval(p: string, paths: GuardPaths): boolean {
 	const resolved = resolvePath(p, paths);
-	const full = paths.canonical?.(resolved) ?? resolved;
-	const project = paths.canonical?.(paths.project) ?? paths.project;
-	if (rootTarget(p, paths) || full === "/" || full === paths.home) return true;
-	if (basename(full) === "*" && ["/", paths.home, project].includes(dirname(full))) return true;
-	const rel = relative(project, full);
-	return p.split("/").includes("..") && (rel === ".." || rel.startsWith("../"));
+	const physical = paths.canonical?.(resolved) ?? resolved;
+	const windows = isWindowsPath(physical) || isWindowsPath(resolved) || isWindowsPath(paths.project);
+	const full = pathKey(physical);
+	const projectRaw = paths.canonical?.(paths.project) ?? resolvePath(paths.project, paths);
+	const project = pathKey(projectRaw);
+	const home = pathKey(resolvePath(paths.home, paths));
+	if (rootTarget(p, paths) || isRootPath(full, windows) || full === home) return true;
+	const parsed = windows ? win32.parse(full) : null;
+	const base = parsed ? parsed.base : basename(full);
+	const parent = parsed ? pathKey(parsed.dir, true) : pathKey(dirname(full), false);
+	if (base === "*" && (isRootPath(parent, windows) || parent === home || parent === project)) return true;
+	const rel = windows ? win32.relative(project, full).replace(/\\/g, "/") : relative(project, full);
+	const parts = windows ? p.split(/[\\/]/) : p.split("/");
+	return parts.includes("..") && (rel === ".." || rel.startsWith("../") || (windows && win32.isAbsolute(rel)));
 }
 
 function commandFloor(name: string, args: string[], operands: string[], paths: GuardPaths): string | undefined {

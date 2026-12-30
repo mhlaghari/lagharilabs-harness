@@ -84,6 +84,15 @@ test("denies exact tool names even when there are no blockReads", async (t) => {
 	assert.equal(await call("upload_preview", {}), undefined);
 });
 
+test("planner, reviewer and scout deny every file-writing tool of their profile, but not reading", async (t) => {
+	for (const name of ["planner", "reviewer", "scout"]) {
+		const call = await toolGuard(t, fileURLToPath(new URL(`../personas/${name}`, import.meta.url)));
+		// pi-lens (the lens bundle) adds ast_grep_replace, which rewrites files with apply: true.
+		for (const tool of ["edit", "write", "ast_grep_replace"]) assert.equal((await call(tool, {}) as { block?: boolean })?.block, true, `${name} ${tool}`);
+		assert.equal(await call("read", { path: "README.md" }), undefined, name);
+	}
+});
+
 test("video blocks cloud and posting commands while allowing local editing", async (t) => {
 	const spec = manifest("video");
 	const dir = new URL("../personas/video/", import.meta.url);

@@ -6,14 +6,18 @@
 //   llh --patch <file.json> …    one-run harness.json overlay (highest layer)
 //   llh --explain [profile]      show modules, request cost and config layers; start nothing
 //   llh --profiles               list profiles
+//   llh room [team args]         alias for node bin/team.ts
+//   llh model-check [args]       alias for node bin/model-check.ts
 
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 
 import { type Module, moduleArgs, moduleKind } from "../lib/modules.ts";
 import { explainPersona, personaArgs, type PersonaSpec } from "../lib/persona-args.ts";
+import { childEnvWithGit, findPiEntry, runNode } from "../lib/pi-launch.ts";
 
 type Json = Record<string, unknown>;
 interface Profile {
@@ -28,7 +32,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 
 function readJson(path: string): Json {
-	return JSON.parse(readFileSync(path, "utf-8")) as Json;
+	return JSON.parse(readFileSync(path, "utf-8").replace(/^\uFEFF/, "")) as Json;
 }
 
 function fail(msg: string): never {
@@ -36,12 +40,21 @@ function fail(msg: string): never {
 	process.exit(2);
 }
 
+// ── subcommand routing (before config lookup) ──────────────────────────────
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+if (cmd === "room" || cmd === "model-check") {
+	const script = cmd === "room" ? "bin/team.ts" : "bin/model-check.ts";
+	const r = spawnSync(process.execPath, [join(ROOT, script), ...argv.slice(1)], { stdio: "inherit" });
+	process.exit(r.status ?? (r.signal ? 128 : 1));
+}
+
 const catalog = readJson(join(ROOT, "modules.json")) as { modules: Record<string, Module>; bundles: Record<string, string[]> };
 const shipped = readJson(join(ROOT, "profiles.json")) as { default: string; profiles: Record<string, Profile> };
 const userFile = join(AGENT_DIR, "llh-profiles.json");
 const user = existsSync(userFile) ? (readJson(userFile) as { default?: string; profiles?: Record<string, Profile> }) : {};
 const profiles: Record<string, Profile> = { ...shipped.profiles, ...(user.profiles ?? {}) };
-const defaultProfile = user.default ?? shipped.default;
+const defaultProfile = user.default ?? (process.platform === "win32" ? "small" : shipped.default);
 
 // ── arguments ──────────────────────────────────────────────────────────────
 const rest: string[] = [];
@@ -49,7 +62,6 @@ let profileName: string | undefined;
 let patchFile: string | undefined;
 let explain = false;
 let list = false;
-const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
 	const a = argv[i];
 	if (a === "--profile") profileName = argv[++i] ?? fail("--profile needs a name");
@@ -113,7 +125,10 @@ if (personaDir) {
 	missing.push(...persona.missing);
 }
 if (missing.length) console.error(`llh: skipped missing modules: ${missing.join(", ")}  (install with: pi install npm:<package> or git:<repo>)`);
-if (!rest.some((a) => a === "--role" || a.startsWith("--role="))) piArgs.push("--role", "worker");
+// A tiny profile defaults to the tiny role; any explicit role, provider or model wins.
+const flagArgs = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
+const hasFlag = (name: string) => flagArgs.some((a) => a === name || a.startsWith(`${name}=`));
+if (!hasFlag("--role") && !hasFlag("--provider") && !hasFlag("--model")) piArgs.push("--role", profileName === "small" ? "tiny" : "worker");
 
 const env: Record<string, string> = { ...(process.env as Record<string, string>), ...persona?.env, LLH_PROFILE: profileName, LLH_MODULES: moduleNames.join(",") };
 if (onDemandSkills.size) env.LLH_SKILLBOOK = JSON.stringify([...onDemandSkills]);
@@ -167,8 +182,42 @@ if (explain) {
 }
 
 // ── exec ───────────────────────────────────────────────────────────────────
+if (process.platform === "win32") {
+	let entry: string;
+	let launchEnv: Record<string, string | undefined>;
+	try {
+		entry = findPiEntry({ env });
+		launchEnv = childEnvWithGit({ env });
+	} catch (err) {
+		fail(err instanceof Error ? err.message : String(err));
+	}
+	let status: number;
+	try {
+		status = runNode(entry, [...piArgs, ...rest], { env: launchEnv });
+	} catch (err) {
+		fail(err instanceof Error ? err.message : String(err));
+	}
+	process.exit(status);
+}
+
+if (env.LLH_PI_ENTRY?.trim()) {
+	let entry: string;
+	try {
+		entry = findPiEntry({ env });
+	} catch (err) {
+		fail(err instanceof Error ? err.message : String(err));
+	}
+	if (!process.execve) fail("process.execve is unavailable on this platform");
+	try {
+		process.execve(process.execPath, [process.execPath, entry, ...piArgs, ...rest], env);
+	} catch (err) {
+		fail(err instanceof Error ? err.message : String(err));
+	}
+}
+
 function findPi(): string {
 	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+		if (!dir || !isAbsolute(dir)) continue;
 		const p = join(dir, "pi");
 		try {
 			accessSync(p, constants.X_OK);
@@ -178,4 +227,5 @@ function findPi(): string {
 	return fail("pi not found on PATH");
 }
 
+if (!process.execve) fail("process.execve is unavailable on this platform");
 process.execve(findPi(), ["pi", ...piArgs, ...rest], env);

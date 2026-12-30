@@ -1,0 +1,101 @@
+name: Windows
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+          architecture: x64
+      - name: Stage and bundle runtime
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Staging = Join-Path $env:RUNNER_TEMP "staging"
+          $Llh = Join-Path $Staging "LLH"
+          $Runtime = Join-Path $Llh "runtime"
+          & node bin/stage-windows.ts $Llh
+          if ($LASTEXITCODE -ne 0) { throw "stage-windows.ts failed: $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force $Runtime | Out-Null
+          $NodeExe = (Get-Command node).Source
+          $NodeHash = (Get-FileHash -LiteralPath $NodeExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($NodeHash -ne "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e") { throw "node.exe SHA256 mismatch: $NodeHash" }
+          Copy-Item $NodeExe (Join-Path $Runtime "node.exe") -Force
+          Copy-Item "packaging/windows/Node-LICENSE.txt" (Join-Path $Runtime "LICENSE") -Force
+          Copy-Item "packaging/windows/package.json" $Runtime -Force
+          Copy-Item "packaging/windows/package-lock.json" $Runtime -Force
+          & npm ci --prefix $Runtime --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm ci failed: $LASTEXITCODE" }
+          $Cli = Join-Path $Runtime "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"
+          if (-not (Test-Path $Cli)) { throw "Missing Pi CLI bundle: $Cli" }
+          Copy-Item "packaging/windows/Pi-LICENSE.txt" (Join-Path $Runtime "PI-LICENSE") -Force
+      - name: Zip and checksum
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Staging = Join-Path $env:RUNNER_TEMP "staging"
+          Push-Location $env:RUNNER_TEMP
+          & tar.exe -a -cf LLH-Windows-x64.zip -C $Staging LLH
+          $ExitCode = $LASTEXITCODE
+          Pop-Location
+          if ($ExitCode -ne 0) { throw "tar.exe failed: $ExitCode" }
+          $Zip = Join-Path $env:RUNNER_TEMP "LLH-Windows-x64.zip"
+          $Hash = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "LLH-Windows-x64.zip.sha256") -Value "$Hash  LLH-Windows-x64.zip" -Encoding ascii
+      - name: Extract into path with spaces
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Extract = Join-Path $env:RUNNER_TEMP "extract with spaces"
+          New-Item -ItemType Directory -Force $Extract | Out-Null
+          & tar.exe -xf (Join-Path $env:RUNNER_TEMP "LLH-Windows-x64.zip") -C $Extract
+          if ($LASTEXITCODE -ne 0) { throw "tar.exe extract failed: $LASTEXITCODE" }
+          $AgentDir = Join-Path $env:RUNNER_TEMP "pi-coding-agent-dir"
+          "PI_CODING_AGENT_DIR=$AgentDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PI_OFFLINE=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Smoke test extracted package
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:PI_CODING_AGENT_DIR = Join-Path $env:RUNNER_TEMP "pi-coding-agent-dir"
+          $env:PI_OFFLINE = "1"
+          $Bin = Join-Path (Join-Path (Join-Path $env:RUNNER_TEMP "extract with spaces") "LLH") "bin"
+          # Piped newline avoids pause in setup.cmd/doctor.cmd.
+          "" | & (Join-Path $Bin "setup.cmd")
+          if ($LASTEXITCODE -ne 0) { throw "setup.cmd (1) failed: $LASTEXITCODE" }
+          "" | & (Join-Path $Bin "setup.cmd")
+          if ($LASTEXITCODE -ne 0) { throw "setup.cmd (2) failed: $LASTEXITCODE" }
+          "" | & (Join-Path $Bin "doctor.cmd")
+          if ($LASTEXITCODE -ne 0) { throw "doctor.cmd failed: $LASTEXITCODE" }
+          "" | & (Join-Path $Bin "llh.cmd") --explain small
+          if ($LASTEXITCODE -ne 0) { throw "llh.cmd --explain small failed: $LASTEXITCODE" }
+          $ListModels = ("" | & (Join-Path $Bin "llh.cmd") small --list-models ollama 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "llh.cmd small --list-models ollama failed: $LASTEXITCODE`n$ListModels" }
+          if ($ListModels -match "error|failed to load|skipped missing") { throw "Unexpected list-models output:`n$ListModels" }
+          if ($ListModels -notlike "*qwen3.5:4b*") { throw "list-models output missing qwen3.5:4b:`n$ListModels" }
+          "" | & (Join-Path $Bin "llh.cmd") room --help
+          if ($LASTEXITCODE -ne 0) { throw "llh.cmd room --help failed: $LASTEXITCODE" }
+          "" | & (Join-Path $Bin "llh.cmd") model-check --help
+          if ($LASTEXITCODE -ne 0) { throw "llh.cmd model-check --help failed: $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LLH-Windows-x64
+          path: |
+            ${{ runner.temp }}/LLH-Windows-x64.zip
+            ${{ runner.temp }}/LLH-Windows-x64.zip.sha256
+          if-no-files-found: error

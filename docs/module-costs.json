@@ -1,7 +1,7 @@
 {
-  "measuredAt": "2026-11-30T09:34:15.682Z",
-  "model": "dgx/deepseek-v4.1-flash",
-  "base": 7771,
+  "measuredAt": "2026-12-30T21:29:41.602Z",
+  "model": "evaldgx/deepseek-v4.1-flash",
+  "base": 5491,
   "modules": {
     "guards": {
       "bytes": 0,
@@ -12,6 +12,10 @@
       "tools": []
     },
     "prune": {
+      "bytes": 0,
+      "tools": []
+    },
+    "compact": {
       "bytes": 0,
       "tools": []
     },
@@ -44,7 +48,7 @@
       "tools": []
     },
     "btw": {
-      "bytes": 713,
+      "bytes": 752,
       "tools": []
     },
     "context-view": {
@@ -72,7 +76,7 @@
       "tools": []
     },
     "vault": {
-      "bytes": 180,
+      "bytes": 182,
       "tools": []
     },
     "names": {
@@ -80,13 +84,17 @@
       "tools": []
     },
     "delegate": {
-      "bytes": 484,
+      "bytes": 656,
       "tools": [
         "delegate"
       ]
     },
+    "orchestrator": {
+      "bytes": 0,
+      "tools": []
+    },
     "subagents": {
-      "bytes": 6828,
+      "bytes": 6914,
       "tools": [
         "subagent",
         "contact_supervisor",
@@ -102,9 +110,9 @@
       ]
     },
     "todo": {
-      "bytes": 5081,
+      "bytes": 711,
       "tools": [
-        "todo"
+        "todowrite"
       ]
     },
     "plannotator": {
@@ -121,7 +129,7 @@
       ]
     },
     "mcp": {
-      "bytes": 196,
+      "bytes": 0,
       "tools": []
     },
     "codemode": {
@@ -129,7 +137,7 @@
       "tools": []
     },
     "lens": {
-      "bytes": 5036,
+      "bytes": 5198,
       "tools": [
         "lens_diagnostics",
         "pi_lens_activate_tools"
@@ -148,24 +156,24 @@
       ]
     },
     "shell": {
-      "bytes": 6238,
+      "bytes": 6277,
       "tools": [
         "interactive_shell"
       ]
     },
     "ste": {
-      "bytes": 5484,
+      "bytes": 5702,
       "tools": [
         "ste_lint",
         "say"
       ]
     },
     "craft": {
-      "bytes": 4344,
+      "bytes": 0,
       "tools": []
     },
     "web-craft": {
-      "bytes": 2721,
+      "bytes": 2877,
       "tools": []
     },
     "marketing-skills": {
@@ -231,6 +239,20 @@
       "tools": []
     },
     "scope": {
+      "bytes": 0,
+      "tools": []
+    },
+    "project-memory": {
+      "bytes": 0,
+      "tools": []
+    },
+    "repo-map": {
+      "bytes": 259,
+      "tools": [
+        "repo_map"
+      ]
+    },
+    "pacing": {
       "bytes": 0,
       "tools": []
     }

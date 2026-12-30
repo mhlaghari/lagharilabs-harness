@@ -6,7 +6,6 @@ set -e
 pkgs=(
   npm:pi-subagents                       # scout / worker / reviewer sub-agents
   npm:@plannotator/pi-extension          # plan mode + browser plan annotation
-  npm:@juicesharp/rpiv-todo              # todo rail surviving reload/compaction
   npm:@juicesharp/rpiv-ask-user-question # structured questions
   npm:pi-web-access                      # web search / fetch / PDF / GitHub
   npm:pi-lens                            # LSP diagnostics, linters, secrets scan on every edit

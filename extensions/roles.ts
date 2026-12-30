@@ -239,6 +239,7 @@ export default function (pi: ExtensionAPI) {
 			const save = words.includes("--save");
 			if (arg === "on" || arg === "off") {
 				cloud = arg === "on";
+				process.env.LLH_CLOUD = cloud ? "1" : "0";
 				// Session only by default: a one-off "on" should not outlive the session. --save writes
 				// the global harness.json, the old behaviour.
 				if (save) persistCloud(cloud);
@@ -268,6 +269,7 @@ export default function (pi: ExtensionAPI) {
 		const cfg = loadConfig(ctx.cwd);
 		cloud = pi.getFlag("cloud") === true ? true : (cfg.cloud ?? false);
 		cloudSaved = pi.getFlag("cloud") !== true;
+		process.env.LLH_CLOUD = cloud ? "1" : "0"; // read by orchestrator.ts, like LLH_PROJECT_TRUSTED above
 		if (event.reason === "startup" || event.reason === "new") {
 			// Startup policy: an explicit --role wins; otherwise only take over when Pi has no
 			// model yet, or when cloud is off and the current model is a cloud model. A model the

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { delimiter, join, relative } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { contract, validateReport, compareFiles, type ReportKind } from "./delegate-contract.ts";
 import { changes, projectChanges, type WorkCopy } from "./workcopy.ts";
@@ -137,11 +137,31 @@ function parseResult(stdout: string, stderr: string, code: number | null, fallba
 	};
 }
 
+/**
+ * The claude worker runs Claude Code against a local proxy (free-claude-code, port 8082). With nothing
+ * listening it hangs until the job timeout instead of failing, so check first. Returns the problem, if any.
+ */
+export async function claudeProxyProblem(env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+	const launcher = (env.PATH ?? "").split(delimiter).filter(Boolean).some(dir => statSync(join(dir, "fcc-claude"), { throwIfNoEntry: false })?.isFile());
+	if (launcher) return undefined; // fcc-claude checks its own proxy
+	const base = env.STUNTMAN_BASE_URL ?? "http://localhost:8082";
+	try {
+		await fetch(base, { signal: AbortSignal.timeout(2000) });
+		return undefined;
+	} catch { /* nothing answered */ }
+	return `The claude worker needs its local proxy (free-claude-code) at ${base}, and nothing answers there. ` +
+		'For real Claude use worker "agy" with model "claude-opus-5-5-high" or "claude-sonnet-5-5-high". Codex, opencode and muse need no proxy.';
+}
+
 export async function runWorker(opts: WorkerOptions) {
 	const bin = resolveStunt();
 	if (!bin) throw new Error("stunt binary missing (set LLH_STUNT_BIN or install Stuntman)");
 	const started = Date.now();
 	const env = { ...process.env, STUNTMAN_WORKER: opts.worker } as NodeJS.ProcessEnv;
+	if (opts.worker === "claude") {
+		const problem = await claudeProxyProblem(env);
+		if (problem) throw new Error(problem);
+	}
 	if (opts.copy) {
 		for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
 		env.PWD = opts.cwd;

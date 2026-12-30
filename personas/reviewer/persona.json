@@ -4,6 +4,7 @@
 	"context": [],
 	"denyTools": [
 		"edit",
-		"write"
+		"write",
+		"ast_grep_replace"
 	]
 }

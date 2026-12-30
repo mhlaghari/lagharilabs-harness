@@ -154,7 +154,7 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.registerTool({
-		name: "delegate", label: "Delegate", description: "Send a spec or feedback to a Stuntman worker and check its final report.",
+		name: "delegate", label: "Delegate", description: "Send a spec or feedback to a Stuntman worker and check its final report. Workers: opencode, codex, agy, muse, claude. For Claude models use worker agy with model claude-opus-5-5-high or claude-sonnet-5-5-high; worker claude needs a local proxy.",
 		parameters: DelegateParams, executionMode: "sequential",
 		async execute(_id, params, signal, _update, ctx) {
 			const { text, details } = await run(params as Args, ctx, signal);

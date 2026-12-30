@@ -19,7 +19,7 @@ const CLOUD_PATH = "/cloud/v1/chat/completions";
 const TIMEOUT = Number(process.env.LLH_EVAL_TIMEOUT_MS ?? 180_000);
 const DONE = "LLH eval reply complete.";
 const FINAL: Reply = { text: DONE };
-const CASES = ["tool-order", "prefix", "image", "privacy"] as const;
+const CASES = ["tool-order", "prefix", "image", "text-only", "privacy"] as const;
 
 type Case = typeof CASES[number];
 type Result = { summary: string; details: Record<string, unknown> };
@@ -32,7 +32,7 @@ interface Model {
 	contextWindow: number;
 	maxTokens: number;
 	cost: Record<string, number>;
-	inputLimits?: { images?: { resize?: { maxBytes?: number } } };
+	inputLimits?: { images?: { resize?: { maxWidth?: number; maxHeight?: number; maxBytes?: number; jpegQuality?: number } } };
 	compat?: unknown;
 }
 interface RunOptions {
@@ -205,8 +205,11 @@ const prefix: Scenario = async options => withFake([readReply("call_read", "read
 });
 
 const image: Scenario = async options => {
-	const cap = options.model.inputLimits?.images?.resize?.maxBytes;
-	requireCheck(typeof cap === "number" && Number.isSafeInteger(cap) && cap > 0, "DGX model is missing a positive image maxBytes cap");
+	// The configured model may be text only; this scenario simulates a vision model.
+	const vision: RunOptions = { ...options, model: { ...options.model, input: ["text", "image"],
+		inputLimits: { images: { resize: { maxWidth: 1568, maxHeight: 1568, maxBytes: 262144, jpegQuality: 75 } } } } };
+	const cap = vision.model.inputLimits?.images?.resize?.maxBytes;
+	requireCheck(typeof cap === "number" && Number.isSafeInteger(cap) && cap > 0, "vision fixture is missing a positive image maxBytes cap");
 	const source = join(FIXTURES, "large.png");
 	const sourceBytes = statSync(source).size;
 	requireCheck(Math.ceil(sourceBytes / 3) * 4 > cap, "PNG fixture fits the encoded-byte cap before resizing");
@@ -216,11 +219,11 @@ const image: Scenario = async options => {
 	const paths = ["large.png", "./large.png", "images/../large.png"];
 	const replies = ids.map((id, index) => readReply(id, paths[index]));
 	return withFake([...replies, FINAL], async (port, requests) => {
-		const run = prepareRun(options, port);
+		const run = prepareRun(vision, port);
 		mkdirSync(join(run.cwd, "images"));
 		copyFileSync(source, join(run.cwd, "large.png"));
 		await printRun(run, "Read large.png each time requested and finish.");
-		const bodies = assertRequests(requests, options, 4);
+		const bodies = assertRequests(requests, vision, 4);
 		const expected = [[], [ids[0]], [ids[0], ids[1]], [ids[2]]];
 		const counts: number[] = [];
 		let largest = 0;
@@ -247,6 +250,25 @@ const image: Scenario = async options => {
 			summary: `${largest}/${cap} encoded bytes max, image counts ${counts.join("/")}, 2 pruning notes`,
 			details: { sourceBytes, cap, largest, counts, pruned: 2 },
 		};
+	});
+};
+
+const textOnly: Scenario = async options => {
+	const text: RunOptions = { ...options, model: { ...options.model, input: ["text"] } };
+	return withFake([readReply("call_read", "large.png"), FINAL], async (port, requests) => {
+		const run = prepareRun(text, port);
+		copyFileSync(join(FIXTURES, "large.png"), join(run.cwd, "large.png"));
+		await printRun(run, "Read large.png and finish.");
+		const bodies = assertRequests(requests, text, 2);
+		const result = toolResultText(bodies[1], "call_read");
+		requireCheck(result.includes("Read image file [image/") && !result.includes("Image omitted"),
+			`the scripted read did not succeed as an image: ${result.slice(0, 200)}`);
+		requireCheck(result.includes("tool image omitted"), "the text-only model did not get the image downgrade");
+		for (const [index, body] of bodies.entries()) {
+			const wire = JSON.stringify(body);
+			requireCheck(!wire.includes("image_url") && !wire.includes("data:image/"), `request ${index + 1} sent image content to a text-only model`);
+		}
+		return { summary: "image read arrived as text, 0 image blocks in 2 requests", details: { result: result.slice(0, 120) } };
 	});
 };
 
@@ -340,7 +362,7 @@ const privacy: Scenario = async options => withFake([FINAL, FINAL], async (port,
 	return { summary: `${local.length} local requests, ${localRecalls} with vault marker, 0 non-local requests`, details: { selected, local: local.length, localRecalls, cloud: cloud.length, cloudRecalls } };
 }, true);
 
-const scenarios: Record<Case, Scenario> = { "tool-order": toolOrder, prefix, image, privacy };
+const scenarios: Record<Case, Scenario> = { "tool-order": toolOrder, prefix, image, "text-only": textOnly, privacy };
 
 function loadModel(ownerAgentDir: string) {
 	const path = join(ownerAgentDir, "models.json");
@@ -362,7 +384,7 @@ async function main() {
 		},
 	});
 	if (values.help) {
-		console.log("Usage: node bin/harness-eval.ts [--profile code] [--case all|tool-order|prefix|image|privacy] [--json]");
+		console.log("Usage: node bin/harness-eval.ts [--profile code] [--case all|tool-order|prefix|image|text-only|privacy] [--json]");
 		return;
 	}
 	requireCheck(values.case === "all" || CASES.some(name => name === values.case), `unknown case "${values.case}"`);

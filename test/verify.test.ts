@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import verify from "../extensions/verify.ts";
 import { ShadowGit } from "../lib/shadow-git.ts";
-import { filesChanged, VERIFY_ENTRY, type VerifyRecord, workTreeDigest } from "../lib/verify-digest.ts";
+import { filesChanged, runVerification, VERIFY_ENTRY, type VerifyRecord, workTreeDigest } from "../lib/verify-digest.ts";
 
 const ENV_AGENT_DIR = "PI_CODING_AGENT_DIR";
 
@@ -32,7 +32,7 @@ function project(t: TestContext) {
 	return { cwd, agentDir, write, git };
 }
 
-function harness(t: TestContext, options: { onlyIfFilesChanged?: boolean; format?: boolean; fail?: boolean } = {}) {
+function harness(t: TestContext, options: { onlyIfFilesChanged?: boolean; format?: boolean; fail?: boolean; mutateEveryRun?: boolean } = {}) {
 	const f = project(t);
 	const previous = process.env[ENV_AGENT_DIR];
 	process.env[ENV_AGENT_DIR] = f.agentDir;
@@ -53,6 +53,7 @@ function harness(t: TestContext, options: { onlyIfFilesChanged?: boolean; format
 	const entries: { type: "custom"; customType: string; data: VerifyRecord }[] = [];
 	const reports: string[] = [];
 	const calls: string[] = [];
+	let mutations = 0;
 	let status: string | undefined;
 	let command!: Command;
 	let renderer!: Renderer;
@@ -72,7 +73,8 @@ function harness(t: TestContext, options: { onlyIfFilesChanged?: boolean; format
 		exec: async (name: string, args: string[], settings: Parameters<ExtensionAPI["exec"]>[2]) => {
 			if (name !== "bash") return runGit(name, args, settings);
 			calls.push(args[1]);
-			if (options.format) f.write("source", "formatted");
+			if (options.mutateEveryRun) f.write("source", `mutated-${++mutations}`);
+			else if (options.format) f.write("source", "formatted");
 			return { stdout: "", stderr: "fake failure output", code: options.fail ? 7 : 0, killed: false, truncated: false };
 		},
 	};
@@ -173,6 +175,10 @@ test("formatters record and display the digest of the resulting tree", async t =
 	const before = await repo.treeHash();
 	await f.settle();
 	const record = f.entries[0].data;
+	assert.deepEqual(f.calls, ["check-a", "check-b", "check-a", "check-b"]);
+	assert.deepEqual(record.commands.map(({ command, exitCode }) => [command, exitCode]), [
+		["check-a", 0], ["check-b", 0], ["check-a", 0], ["check-b", 0],
+	]);
 	assert.equal(record.formatted, true);
 	assert.notEqual(record.digest, before);
 	assert.equal(record.digest, await repo.treeHash());
@@ -217,4 +223,187 @@ test("failed checks are recorded and retain the retry limit across low-level run
 	await f.start();
 	await f.settle();
 	assert.equal(f.entries.length, 3);
+});
+
+test("stable tree runs commands once with no extra digest pass", async () => {
+	const before = "a".repeat(40);
+	const calls: string[] = [];
+	let digestCalls = 0;
+	const { record, failure } = await runVerification(
+		["check-a", "check-b"],
+		before,
+		async command => {
+			calls.push(command);
+			return { stdout: "", stderr: "", code: 0 };
+		},
+		async () => {
+			digestCalls++;
+			return before;
+		},
+	);
+	assert.equal(failure, undefined);
+	assert.equal(record.ok, true);
+	assert.equal(record.digest, before);
+	assert.equal(record.formatted, undefined);
+	assert.deepEqual(calls, ["check-a", "check-b"]);
+	assert.equal(digestCalls, 1);
+	assert.equal(record.commands.length, 2);
+});
+
+test("command failure on second pass returns failure and records all timings in order", async () => {
+	const d0 = "1".repeat(40);
+	const d1 = "2".repeat(40);
+	const calls: string[] = [];
+	let pass = 1;
+	const { record, failure } = await runVerification(
+		["fmt", "test"],
+		d0,
+		async command => {
+			calls.push(command);
+			if (command === "test" && pass === 2) return { stdout: "", stderr: "formatted code broke test", code: 2 };
+			return { stdout: "", stderr: "", code: 0 };
+		},
+		async () => {
+			pass = 2;
+			return d1;
+		},
+	);
+	assert.deepEqual(calls, ["fmt", "test", "fmt", "test"]);
+	assert.equal(record.ok, false);
+	assert.equal(record.formatted, undefined);
+	assert.equal(record.digest, d1);
+	assert.deepEqual(record.commands.map(({ command, exitCode }) => [command, exitCode]), [
+		["fmt", 0], ["test", 0], ["fmt", 0], ["test", 2],
+	]);
+	assert.deepEqual(failure, { command: "test", exitCode: 2, tail: "formatted code broke test" });
+});
+
+test("second pass mutation stops without looping and reports synthetic stable-tree failure", async () => {
+	const digests = ["2".repeat(40), "3".repeat(40)];
+	const calls: string[] = [];
+	const { record, failure } = await runVerification(
+		["fmt", "test"],
+		"1".repeat(40),
+		async command => {
+			calls.push(command);
+			return { stdout: "", stderr: "", code: 0 };
+		},
+		async () => digests.shift() ?? "4".repeat(40),
+	);
+	assert.deepEqual(calls, ["fmt", "test", "fmt", "test"]);
+	assert.equal(record.ok, false);
+	assert.equal(record.formatted, undefined);
+	assert.equal(record.digest, "3".repeat(40));
+	assert.deepEqual(record.commands.map(({ command, exitCode }) => [command, exitCode]), [
+		["fmt", 0], ["test", 0], ["fmt", 0], ["test", 0], ["verify stable tree", 1],
+	]);
+	assert.equal(failure?.command, "verify stable tree");
+	assert.equal(failure?.exitCode, 1);
+	assert.equal(failure?.unstable, true);
+	assert.match(failure?.tail ?? "", /second pass|stabilize/i);
+});
+
+test("lost digest on second pass returns unsuccessful record and synthetic failure", async () => {
+	const digests: (string | null)[] = ["2".repeat(40), null];
+	const { record, failure } = await runVerification(
+		["fmt"],
+		"1".repeat(40),
+		async () => ({ stdout: "", stderr: "", code: 0 }),
+		async () => digests.shift() ?? null,
+	);
+	assert.equal(record.ok, false);
+	assert.equal(record.formatted, undefined);
+	assert.equal(record.digest, null);
+	assert.deepEqual(record.commands.map(({ command, exitCode }) => [command, exitCode]), [
+		["fmt", 0], ["fmt", 0], ["verify stable tree", 1],
+	]);
+	assert.equal(failure?.command, "verify stable tree");
+	assert.equal(failure?.exitCode, 1);
+	assert.equal(failure?.unstable, true);
+	assert.match(failure?.tail ?? "", /digest.*unavailable/i);
+});
+
+test("repeated changes give unstable-tree feedback without synthetic shell prompt", async t => {
+	const f = harness(t, { mutateEveryRun: true });
+	await f.start();
+	f.write("source", "initial edit");
+	const settled = await f.settle();
+	assert.equal(settled?.continue, true);
+	assert.deepEqual(f.calls, ["check-a", "check-b", "check-a", "check-b"]);
+	assert.equal(f.entries.length, 1);
+	assert.equal(f.entries[0].data.ok, false);
+	const message = settled?.entries?.at(-1) as { content?: string } | undefined;
+	const content = message?.content ?? "";
+	assert.match(content, /verify stable tree/);
+	assert.doesNotMatch(content, /\$ verify stable tree/);
+	assert.match(content, /Inspect the changing files and check output, fix the cause, then rerun the configured checks/);
+	assert.doesNotMatch(content, /re-run the command yourself/);
+	await f.run();
+	const report = f.reports.at(-1) ?? "";
+	assert.match(report, /\nverify stable tree · exit 1/);
+	assert.doesNotMatch(report, /\$ verify stable tree/);
+});
+
+test("missing initial digest does not certify a later tree or rerun commands", async () => {
+	const calls: string[] = [];
+	let digestCalls = 0;
+	const { record, failure } = await runVerification(
+		["check-a"],
+		null,
+		async command => {
+			calls.push(command);
+			return { stdout: "", stderr: "", code: 0 };
+		},
+		async () => {
+			digestCalls++;
+			return "f".repeat(40);
+		},
+	);
+	assert.equal(failure, undefined);
+	assert.equal(record.ok, true);
+	assert.equal(record.digest, null);
+	assert.equal(record.formatted, undefined);
+	assert.deepEqual(calls, ["check-a"]);
+	assert.equal(digestCalls, 0);
+});
+
+test("unconfigured fresh project skips tree digest and runs no automatic commands", async t => {
+	const f = project(t);
+	const previous = process.env[ENV_AGENT_DIR];
+	process.env[ENV_AGENT_DIR] = f.agentDir;
+	t.after(() => {
+		if (previous === undefined) delete process.env[ENV_AGENT_DIR];
+		else process.env[ENV_AGENT_DIR] = previous;
+	});
+	f.write("source", "original");
+
+	type Hook = (event: unknown, ctx: ExtensionContext) => unknown;
+	const hooks = new Map<string, Hook>();
+	const execCalls: string[] = [];
+	const entries: unknown[] = [];
+	const ctx = {
+		cwd: f.cwd, hasUI: true,
+		ui: { setStatus: () => {}, notify: () => {} },
+		sessionManager: { getSessionId: () => "fresh-test", getBranch: () => [] },
+	} as unknown as ExtensionContext;
+	const api = {
+		on: (name: string, hook: Hook) => { hooks.set(name, hook); },
+		registerCommand: () => {},
+		registerEntryRenderer: () => {},
+		appendEntry: (_type: string, data: unknown) => { entries.push(data); },
+		exec: async (name: string, args: string[]) => {
+			execCalls.push(`${name} ${args.join(" ")}`);
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		},
+	};
+	verify(api as unknown as ExtensionAPI);
+	await hooks.get("agent_start")?.({}, ctx);
+	f.write("source", "modified");
+	await hooks.get("tool_result")?.({ toolName: "edit" }, ctx);
+	const settled = await hooks.get("agent_before_settle")?.({
+		type: "agent_before_settle", outcome: "completed", entries: [], continue: false,
+	} satisfies Partial<AgentBeforeSettleEvent>, ctx);
+	assert.equal(settled, undefined);
+	assert.deepEqual(execCalls, []);
+	assert.deepEqual(entries, []);
 });

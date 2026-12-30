@@ -103,8 +103,9 @@ export default function (pi: ExtensionAPI) {
 	async function probeLink(ctx: ExtensionContext) {
 		const baseUrl = (ctx.model as { baseUrl?: string } | undefined)?.baseUrl;
 		if (!baseUrl) return;
-		const host = new URL(baseUrl).hostname;
-		if (host === "localhost" || host === "127.0.0.1" || !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+		// Not every provider has a web address: claude-bridge sets baseUrl to its own name.
+		const host = URL.canParse(baseUrl) ? new URL(baseUrl).hostname : "";
+		if(host === "localhost" || host === "127.0.0.1" || !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
 			reading.link = undefined;
 			return render(ctx);
 		}

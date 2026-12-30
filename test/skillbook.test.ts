@@ -26,7 +26,7 @@ function skillDir(parent: string, folder: string, frontmatter: string) {
 
 test("routes only opted-in module and persona skills into the launcher environment", (t) => {
 	const dir = temporaryDir(t);
-	for (const relative of ["bin/llh.ts", "lib/modules.ts", "lib/persona-args.ts", "lib/skillbook.ts"]) {
+	for (const relative of ["bin/llh.ts", "lib/modules.ts", "lib/persona-args.ts", "lib/pi-launch.ts", "lib/skillbook.ts"]) {
 		mkdirSync(dirname(join(dir, relative)), { recursive: true });
 		cpSync(join(root, relative), join(dir, relative));
 	}
@@ -54,7 +54,7 @@ test("routes only opted-in module and persona skills into the launcher environme
 	const launch = (...args: string[]) => {
 		const result = spawnSync(process.execPath, [join(dir, "bin", "llh.ts"), ...args], {
 			encoding: "utf8",
-			env: { ...process.env, PATH: join(dir, "bin") + delimiter + process.env.PATH, PI_CODING_AGENT_DIR: agentDir, LLH_SKILLBOOK: "inherited" },
+			env: { ...process.env, PATH: join(dir, "bin") + delimiter + process.env.PATH, PI_CODING_AGENT_DIR: agentDir, LLH_SKILLBOOK: "inherited", LLH_PI_ENTRY: "" },
 		});
 		assert.equal(result.status, 0, result.stderr || String(result.error));
 		return result.stdout.trim().split("\n");

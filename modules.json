@@ -13,6 +13,10 @@
       "llh": "extensions/prune.ts",
       "about": "old images out of requests"
     },
+    "compact": {
+      "llh": "extensions/compact.ts",
+      "about": "reduces old tool output and preserves state"
+    },
     "meter": {
       "llh": "extensions/meter.ts",
       "about": "request size, cache hits, DGX link"
@@ -81,6 +85,10 @@
       "llh": "extensions/delegate.ts",
       "about": "Stuntman workers"
     },
+    "orchestrator": {
+      "llh": "extensions/orchestrator.ts",
+      "about": "/orchestrator: a model per job, then plan, execute and review a task"
+    },
     "subagents": {
       "npm": "pi-subagents",
       "about": "child agents and workflows"
@@ -90,8 +98,8 @@
       "about": "read-only /plan mode"
     },
     "todo": {
-      "npm": "@juicesharp/rpiv-todo",
-      "about": "todo list for the model"
+      "llh": "extensions/tasks.ts",
+      "about": "session task list (todowrite, /todos)"
     },
     "plannotator": {
       "npm": "@plannotator/pi-extension",
@@ -135,7 +143,8 @@
         "incremental-implementation",
         "source-driven-development"
       ],
-      "about": "Addy Osmani: TDD, debugging, review, simplify, slices, docs-first"
+      "about": "Addy Osmani: TDD, debugging, review, simplify, slices, docs-first",
+      "onDemand": true
     },
     "web-craft": {
       "git": "github.com/addyosmani/agent-skills",
@@ -258,6 +267,18 @@
     "scope": {
       "llh": "extensions/scope.ts",
       "about": "Security persona: only targets in ~/.pi/agent/llh-scope.json, weaponised tools blocked, local models only, findings checked"
+    },
+    "project-memory": {
+      "llh": "extensions/memory.ts",
+      "about": "scoped local notes and relevant handoff recall (/memory)"
+    },
+    "repo-map": {
+      "llh": "extensions/repo-map.ts",
+      "about": "symbol outlines (repo_map, /map)"
+    },
+    "pacing": {
+      "llh": "extensions/pacing.ts",
+      "about": "step and tool-call pacing for small local models"
     }
   },
   "bundles": {
@@ -265,6 +286,7 @@
       "guards",
       "roles",
       "prune",
+      "compact",
       "meter",
       "warm",
       "checkpoint",
@@ -289,18 +311,23 @@
       "vault",
       "names",
       "sessions",
-      "learn"
+      "learn",
+      "project-memory"
     ],
     "workers": [
       "delegate",
       "subagents",
       "duel",
-      "consult"
+      "consult",
+      "orchestrator"
     ],
     "planning": [
       "plan-mode",
       "todo",
       "plannotator"
+    ],
+    "tasks": [
+      "todo"
     ],
     "web": [
       "web"
@@ -310,7 +337,8 @@
     ],
     "lens": [
       "lens",
-      "probe"
+      "probe",
+      "repo-map"
     ],
     "goals": [
       "goals"
@@ -325,6 +353,7 @@
       "guards",
       "roles",
       "prune",
+      "compact",
       "verify",
       "llama-cpp"
     ],
@@ -352,6 +381,19 @@
     ],
     "cloud": [
       "claude-bridge"
+    ],
+    "small": [
+      "guards",
+      "roles",
+      "prune",
+      "compact",
+      "spill",
+      "project-memory",
+      "todo",
+      "repo-map",
+      "edit-hints",
+      "verify",
+      "pacing"
     ]
   }
 }

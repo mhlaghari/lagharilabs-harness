@@ -273,7 +273,7 @@ test("registry honors roles.tiny and localProviders, uses native choice or one c
 
 test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, loop warnings and audit", async t => {
 	const { dir, project } = isolatedAgent(t);
-	writeFileSync(join(dir, "harness.json"), JSON.stringify({ guards: { classifier: { model: "ollama/test", scope: "all" } } }));
+	writeFileSync(join(dir, "harness.json"), JSON.stringify({ guards: { deny: ["^forbidden\\b"], classifier: { model: "ollama/test", scope: "all" } } }));
 	// Exercise actual registered callbacks with a fake Pi host and no model or shell execution.
 	type Result = { block?: boolean; reason?: string; content?: unknown[]; structuredContent?: unknown } | undefined;
 	type Handler = (event: Record<string, unknown>, ctx: ExtensionContext) => Result | Promise<Result>;
@@ -331,12 +331,15 @@ test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, lo
 			assert.deepEqual(result?.content, text("same\nLoop guard: same call, same result as before (2 times). Change approach before repeating it."));
 		}
 	}
-	// /allow on skips the dangerous-command prompt and the classifier, but not the floor or secret reads.
+	// /allow on skips the dangerous-command prompt and the classifier, but not the floor, secret reads,
+	// guards.deny or protected files.
 	ctx.mode = "tui"; answer = "Deny"; verdict = "DENY unknown write";
 	await emit("session_start");
 	await commands.get("allow")!("on", ctx as unknown as ExtensionContext);
 	assert.equal(await call("custom build"), undefined);
-	assert.equal(await call("rm -rf ./dist"), undefined);
+	assert.equal(await call("rm -rf ./build"), undefined); // dangerous and never approved before
+	assert.ok((await call("forbidden thing"))?.block);
+	assert.ok((await emit("tool_call", { toolName: "write", input: { path: ".env" }, toolCallId: "w" }))?.block);
 	assert.equal(prompts.length, 0);
 	assert.ok((await call("rm -rf ~"))?.block);
 	assert.ok((await call("cat .env"))?.block);
@@ -357,6 +360,9 @@ test("Pi hooks enforce non-TUI decisions, prompt options, approval lifetimes, lo
 	assert.ok(logs.some(row => row.rule === "DENY" && row.decision === "ask"));
 	assert.ok(logs.some(row => row.rule === "ESCALATE" && row.decision === "allow"));
 	assert.ok(logs.some(row => row.rule === "say" && row.decision === "deny"));
+	assert.ok(logs.some(row => row.rule === "dangerous" && row.decision === "allow" && row.reason === "allow-all"));
+	assert.ok(logs.some(row => row.rule === "classifier" && row.decision === "allow" && row.reason === "allow-all"));
+	assert.ok(logs.some(row => row.rule === "deny" && row.command === "forbidden thing"));
 });
 
 test("offline evaluator merges the newest shell tool calls from Pi JSONL files", t => {
